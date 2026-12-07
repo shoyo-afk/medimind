@@ -13,8 +13,6 @@ import androidx.room.Query
 import androidx.room.Room
 import androidx.room.RoomDatabase
 import androidx.room.Update
-import androidx.room.migration.Migration
-import androidx.sqlite.db.SupportSQLiteDatabase
 
 @Entity(tableName = "family_members")
 data class FamilyMemberEntity(
@@ -32,27 +30,6 @@ data class MedicineEntity(
     val time: String,
     val memberId: Long = 1,
     val active: Boolean = true,
-    val createdAt: Long = System.currentTimeMillis()
-)
-
-@Entity(
-    tableName = "medicine_schedules",
-    foreignKeys = [ForeignKey(
-        entity = MedicineEntity::class,
-        parentColumns = ["id"],
-        childColumns = ["medicineId"],
-        onDelete = ForeignKey.CASCADE
-    )],
-    indices = [
-        Index("medicineId"),
-        Index(value = ["medicineId", "time"], unique = true)
-    ]
-)
-data class MedicineScheduleEntity(
-    @PrimaryKey(autoGenerate = true) val id: Long = 0,
-    val medicineId: Long,
-    val time: String,
-    val enabled: Boolean = true,
     val createdAt: Long = System.currentTimeMillis()
 )
 
@@ -138,30 +115,6 @@ interface MedicineDao {
 }
 
 @Dao
-interface MedicineScheduleDao {
-    @Insert(onConflict = OnConflictStrategy.IGNORE)
-    suspend fun insert(schedule: MedicineScheduleEntity): Long
-
-    @Insert(onConflict = OnConflictStrategy.REPLACE)
-    suspend fun upsert(schedule: MedicineScheduleEntity)
-
-    @Query("SELECT * FROM medicine_schedules WHERE medicineId = :medicineId ORDER BY time")
-    suspend fun forMedicine(medicineId: Long): List<MedicineScheduleEntity>
-
-    @Query("SELECT * FROM medicine_schedules WHERE enabled = 1 ORDER BY time")
-    suspend fun enabled(): List<MedicineScheduleEntity>
-
-    @Query("SELECT * FROM medicine_schedules ORDER BY medicineId, time")
-    suspend fun all(): List<MedicineScheduleEntity>
-
-    @Query("DELETE FROM medicine_schedules WHERE id = :id")
-    suspend fun delete(id: Long)
-
-    @Query("DELETE FROM medicine_schedules WHERE medicineId = :medicineId AND time = :time")
-    suspend fun deleteByMedicineAndTime(medicineId: Long, time: String)
-}
-
-@Dao
 interface DoseHistoryDao {
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun upsert(dose: DoseHistoryEntity)
@@ -228,55 +181,23 @@ interface SymptomEntryDao {
     entities = [
         FamilyMemberEntity::class,
         MedicineEntity::class,
-        MedicineScheduleEntity::class,
         DoseHistoryEntity::class,
         PrescriptionEntity::class,
         HealthEntryEntity::class,
         SymptomEntryEntity::class
     ],
-    version = 2,
+    version = 1,
     exportSchema = true
 )
 abstract class MediMindDatabase : RoomDatabase() {
     abstract fun familyMembers(): FamilyMemberDao
     abstract fun medicines(): MedicineDao
-    abstract fun schedules(): MedicineScheduleDao
     abstract fun doses(): DoseHistoryDao
     abstract fun prescriptions(): PrescriptionDao
     abstract fun healthEntries(): HealthEntryDao
     abstract fun symptoms(): SymptomEntryDao
 
     companion object {
-        private val MIGRATION_1_2 = object : Migration(1, 2) {
-            override fun migrate(database: SupportSQLiteDatabase) {
-                database.execSQL(
-                    """
-                    CREATE TABLE IF NOT EXISTS medicine_schedules (
-                        id INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
-                        medicineId INTEGER NOT NULL,
-                        time TEXT NOT NULL,
-                        enabled INTEGER NOT NULL,
-                        createdAt INTEGER NOT NULL,
-                        FOREIGN KEY(medicineId) REFERENCES medicines(id)
-                            ON UPDATE NO ACTION ON DELETE CASCADE
-                    )
-                    """.trimIndent()
-                )
-                database.execSQL(
-                    "CREATE INDEX IF NOT EXISTS index_medicine_schedules_medicineId ON medicine_schedules(medicineId)"
-                )
-                database.execSQL(
-                    "CREATE UNIQUE INDEX IF NOT EXISTS index_medicine_schedules_medicineId_time ON medicine_schedules(medicineId, time)"
-                )
-                database.execSQL(
-                    """
-                    INSERT OR IGNORE INTO medicine_schedules (medicineId, time, enabled, createdAt)
-                    SELECT id, time, 1, createdAt FROM medicines WHERE active = 1
-                    """.trimIndent()
-                )
-            }
-        }
-
         @Volatile private var INSTANCE: MediMindDatabase? = null
 
         fun get(context: Context): MediMindDatabase =
@@ -285,7 +206,7 @@ abstract class MediMindDatabase : RoomDatabase() {
                     context.applicationContext,
                     MediMindDatabase::class.java,
                     "medimind.db"
-                ).addMigrations(MIGRATION_1_2).build().also { INSTANCE = it }
+                ).build().also { INSTANCE = it }
             }
     }
 }
