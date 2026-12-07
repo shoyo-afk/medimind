@@ -78,7 +78,7 @@ class Bridge(context: Context) {
             }
         }
 
-        ensureTodayRows()
+        ensureDoseRows()
         db.doses().markPastPendingMissed(DateTimes.today())
         Scheduler.scheduleAll(ctx, medicinesAsJson(db.medicines().active()).toString())
         stateJson()
@@ -375,13 +375,34 @@ class Bridge(context: Context) {
         true
     }
 
-    private suspend fun ensureTodayRows() {
+    private suspend fun ensureDoseRows() {
         val today = DateTimes.today()
+        val now = System.currentTimeMillis()
         db.medicines().active().forEach { medicine ->
-            if (db.doses().find(medicine.id, today, medicine.time) == null) {
-                db.doses().upsert(
-                    DoseHistoryEntity(medicine.id, today, medicine.time, "PENDING")
-                )
+            val day = java.util.Calendar.getInstance().apply {
+                timeInMillis = medicine.createdAt
+                set(java.util.Calendar.HOUR_OF_DAY, 0)
+                set(java.util.Calendar.MINUTE, 0)
+                set(java.util.Calendar.SECOND, 0)
+                set(java.util.Calendar.MILLISECOND, 0)
+            }
+            var safety = 0
+            while (DateTimes.dateAt(day.timeInMillis) <= today && safety < 3650) {
+                val date = DateTimes.dateAt(day.timeInMillis)
+                if (db.doses().find(medicine.id, date, medicine.time) == null) {
+                    val scheduledAt = DateTimes.todayAt(medicine.time)
+                    val isPast = date < today || (date == today && scheduledAt != null && scheduledAt < now)
+                    db.doses().upsert(
+                        DoseHistoryEntity(
+                            medicineId = medicine.id,
+                            scheduledDate = date,
+                            scheduledTime = medicine.time,
+                            status = if (isPast) "MISSED" else "PENDING"
+                        )
+                    )
+                }
+                day.add(java.util.Calendar.DAY_OF_YEAR, 1)
+                safety++
             }
         }
     }
