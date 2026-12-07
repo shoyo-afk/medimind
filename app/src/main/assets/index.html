@@ -112,7 +112,7 @@ textarea{resize:vertical;min-height:76px}
 .rx-card strong{font-size:13px;display:block}
 .rx-card p{font-size:11px;color:var(--muted);margin:4px 0}
 .bottom-nav{position:fixed;bottom:0;left:0;right:0;z-index:4;background:var(--surface);border-top:1px solid var(--line);padding:8px 10px calc(8px + env(safe-area-inset-bottom));display:flex;justify-content:center;gap:4px}
-.bottom-nav button{width:min(20%,112px);background:transparent;border:0;color:var(--muted);border-radius:13px;padding:7px 3px;font-size:10px;font-weight:700}
+.bottom-nav button{width:min(16.666%,112px);background:transparent;border:0;color:var(--muted);border-radius:13px;padding:7px 3px;font-size:10px;font-weight:700}
 .bottom-nav button .nav-icon{display:block;font-size:18px;margin-bottom:3px}
 .bottom-nav button.active{background:var(--surface2);color:var(--primary2)}
 .toast{position:fixed;bottom:calc(var(--navh) + 18px + env(safe-area-inset-bottom));left:50%;transform:translate(-50%,15px);background:var(--text);color:var(--surface);padding:11px 16px;border-radius:12px;font-size:12px;z-index:20;opacity:0;pointer-events:none;transition:.2s;max-width:calc(100vw - 30px);text-align:center}
@@ -147,18 +147,19 @@ textarea{resize:vertical;min-height:76px}
     </div>
     <div class="header-actions">
       <select id="memberSelect" class="member-select" aria-label="Active family member"></select>
-      <button id="themeToggle" class="icon-btn" aria-label="Toggle theme">◐</button>
+      <button id="langToggle" class="icon-btn" aria-label="Switch language">हिं</button><button id="themeToggle" class="icon-btn" aria-label="Toggle theme">◐</button>
     </div>
   </header>
   <main id="page"></main>
 </div>
 
 <nav class="bottom-nav" aria-label="Main navigation">
-  <button data-tab="home" class="active"><span class="nav-icon">⌂</span>Home</button>
-  <button data-tab="medicines"><span class="nav-icon">✚</span>Medicines</button>
-  <button data-tab="history"><span class="nav-icon">◷</span>History</button>
-  <button data-tab="health"><span class="nav-icon">♡</span>Health</button>
-  <button data-tab="profile"><span class="nav-icon">☻</span>Profile</button>
+  <button data-tab="home" class="active"><span class="nav-icon">⌂</span><span class="nav-label">Home</span></button>
+  <button data-tab="medicines"><span class="nav-icon">✚</span><span class="nav-label">Medicines</span></button>
+  <button data-tab="history"><span class="nav-icon">◷</span><span class="nav-label">History</span></button>
+  <button data-tab="health"><span class="nav-icon">♡</span><span class="nav-label">Health</span></button>
+  <button data-tab="profile"><span class="nav-icon">☻</span><span class="nav-label">Profile</span></button>
+  <button data-tab="nearby"><span class="nav-icon">⌖</span><span class="nav-label">Nearby</span></button>
 </nav>
 <div class="toast" id="toast" role="status"></div>
 <div class="modal" id="imageModal" role="dialog" aria-modal="true">
@@ -198,6 +199,7 @@ let symptomRows=[];
 let prescriptionRows=[];
 let historyRange='week';
 let theme=localStorage.getItem(THEME_KEY)||'light';
+let lang=localStorage.getItem('medimind-language')||'en';
 
 try{
  if(window.Android&&Android.bootstrap){
@@ -215,7 +217,101 @@ function save(){
  try{if(window.Android&&Android.sync)Android.sync(JSON.stringify(medicines))}catch(e){console.error(e);toast('Could not sync medicines to local storage')}
 }
 function applyTheme(){document.documentElement.dataset.theme=theme;localStorage.setItem(THEME_KEY,theme);$('themeToggle').textContent=theme==='dark'?'☀':'◐'}
+const HI_TRANSLATIONS = [
+ ['Family health, made simpler','परिवार का स्वास्थ्य, अब आसान'],
+ ['Today’s medicine progress','आज की दवा प्रगति'],
+ ['scheduled doses taken','निर्धारित खुराक ली गई'],
+ ['Your daily health overview','आपके स्वास्थ्य का दैनिक सारांश'],
+ ['Next scheduled dose','अगली निर्धारित खुराक'],
+ ['Today’s schedule','आज का शेड्यूल'],
+ ['Medicine history','दवा का इतिहास'],
+ ['Review every recorded dose and adherence for ','के लिए दर्ज खुराक और अनुपालन देखें: '],
+ ['Date range','तिथि सीमा'],
+ ['Apply range','सीमा लागू करें'],
+ ['Last 7 days','पिछले 7 दिन'],
+ ['Taken / recorded','ली गई / दर्ज'],
+ ['Dose records','खुराक रिकॉर्ड'],
+ ['No dose records in this date range.','इस तिथि सीमा में कोई खुराक रिकॉर्ड नहीं है।'],
+ ['Health journal','स्वास्थ्य डायरी'],
+ ['Record a measurement','माप दर्ज करें'],
+ ['Measurement','माप'],
+ ['Systolic (mmHg)','सिस्टोलिक (mmHg)'],
+ ['Diastolic (mmHg)','डायस्टोलिक (mmHg)'],
+ ['Blood pressure','रक्तचाप'],
+ ['Blood sugar','रक्त शर्करा'],
+ ['Body weight','शरीर का वज़न'],
+ ['Measurement context','माप का संदर्भ'],
+ ['Date and time','तिथि और समय'],
+ ['Notes (optional)','नोट्स (वैकल्पिक)'],
+ ['Save measurement','माप सेव करें'],
+ ['Recent measurements','हाल के माप'],
+ ['Measurement trends','माप के रुझान'],
+ ['Symptoms and notes','लक्षण और नोट्स'],
+ ['Symptoms','लक्षण'],
+ ['Additional notes','अतिरिक्त नोट्स'],
+ ['Save symptom note','लक्षण नोट सेव करें'],
+ ['Profile & family','प्रोफ़ाइल और परिवार'],
+ ['Manage family profiles, prescription records and doctor reports.','परिवार की प्रोफ़ाइल, पर्चे और डॉक्टर रिपोर्ट प्रबंधित करें।'],
+ ['Family members','परिवार के सदस्य'],
+ ['Selected','चयनित'],
+ ['Add family member','परिवार का सदस्य जोड़ें'],
+ ['Relationship','रिश्ता'],
+ ['Prescription vault','पर्चे संग्रह'],
+ ['Doctor name','डॉक्टर का नाम'],
+ ['Hospital / clinic','अस्पताल / क्लिनिक'],
+ ['Prescription date','पर्चे की तारीख'],
+ ['Prescription photo','पर्चे की फ़ोटो'],
+ ['Save prescription','पर्चा सेव करें'],
+ ['No prescriptions saved for this profile.','इस प्रोफ़ाइल के लिए कोई पर्चा सेव नहीं है।'],
+ ['Doctor visit report','डॉक्टर विज़िट रिपोर्ट'],
+ ['Generate and share PDF','PDF बनाएँ और साझा करें'],
+ ['Appearance','दिखावट'],
+ ['Active medicines','सक्रिय दवाएँ'],
+ ['Add a medicine','दवा जोड़ें'],
+ ['Medicine name','दवा का नाम'],
+ ['Reminder time','रिमाइंडर का समय'],
+ ['Save medicine','दवा सेव करें'],
+ ['Today','आज'],
+ ['View history','इतिहास देखें'],
+ ['View medicines','दवाइयाँ देखें'],
+ ['All caught up','सब पूरा'],
+ ['No pending doses for this profile today.','आज इस प्रोफ़ाइल के लिए कोई लंबित खुराक नहीं है।'],
+ ['No medicines added yet.','अभी कोई दवा नहीं जोड़ी गई है।'],
+ ['Daily reminder','दैनिक रिमाइंडर'],
+ ['Add prescription','पर्चा जोड़ें'],
+ ['Taken','ली गई'],
+ ['Missed','छूटी'],
+ ['Skipped','छोड़ी'],
+ ['Pending','बाकी'],
+ ['Delete','हटाएँ'],
+ ['Light','लाइट'],
+ ['Dark','डार्क'],
+ ['Open Google Maps','Google Maps खोलें'],
+ ['Nearby care','आस-पास स्वास्थ्य सेवाएँ'],
+ ['Hospitals near you','आपके आस-पास अस्पताल'],
+ ['Clinics near you','आपके आस-पास क्लिनिक'],
+ ['Urgent care','तत्काल चिकित्सा सेवा'],
+ ['Find hospitals and clinics using Google Maps.','Google Maps पर अस्पताल और क्लिनिक खोजें।'],
+ ['Open in Google Maps','Google Maps में खोलें'],
+ ['Google Maps opens outside MediMind. Results and location access are handled by Google Maps.','Google Maps, MediMind के बाहर खुलेगा। परिणाम और लोकेशन एक्सेस Google Maps संभालेगा।']
+];
+function localizeHtml(html){
+ if(lang!=='hi')return html;
+ let output=html;
+ HI_TRANSLATIONS.sort((a,b)=>b[0].length-a[0].length).forEach(([en,hi])=>{output=output.split(en).join(hi)});
+ return output;
+}
+function applyLanguage(){
+ document.documentElement.lang=lang==='hi'?'hi':'en';
+ const labels={home:lang==='hi'?'होम':'Home',medicines:lang==='hi'?'दवाइयाँ':'Medicines',history:lang==='hi'?'इतिहास':'History',health:lang==='hi'?'स्वास्थ्य':'Health',profile:lang==='hi'?'प्रोफ़ाइल':'Profile',nearby:lang==='hi'?'आस-पास':'Nearby'};
+ document.querySelectorAll('.bottom-nav [data-tab]').forEach(button=>{const node=button.querySelector('.nav-label');if(node)node.textContent=labels[button.dataset.tab]||button.dataset.tab});
+ $('langToggle').textContent=lang==='hi'?'EN':'हिं';
+ $('langToggle').setAttribute('aria-label',lang==='hi'?'Switch to English':'हिंदी में बदलें');
+ const subtitle=document.querySelector('.brand p');if(subtitle)subtitle.textContent=lang==='hi'?'परिवार का स्वास्थ्य, अब आसान':'Family health, made simpler';
+ localStorage.setItem('medimind-language',lang);
+}
 applyTheme();
+applyLanguage();
 function currentMember(){return family.find(m=>Number(m.id)===currentMemberId)||family[0]}
 function memberMeds(){return medicines.filter(m=>Number(m.memberId||1)===currentMemberId)}
 function statusOf(m){return String(m.status||(m.taken?'TAKEN':'PENDING')).toUpperCase()}
