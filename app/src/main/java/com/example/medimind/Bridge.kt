@@ -170,6 +170,7 @@ class Bridge(context: Context) {
                 put(JSONObject().apply {
                     put("medicineId", dose.medicineId)
                     put("medicineName", medicine?.name ?: "Deleted medicine")
+                    put("memberId", medicine?.memberId ?: 1L)
                     put("dose", medicine?.dose ?: "")
                     put("date", dose.scheduledDate)
                     put("time", dose.scheduledTime)
