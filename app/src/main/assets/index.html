@@ -1,91 +1,571 @@
 <!DOCTYPE html>
-<html lang="en"><head><meta charset="utf-8">
+<html lang="en">
+<head>
+<meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>MediMind – Medicine Reminder</title>
+<meta name="theme-color" content="#0f9d83">
+<title>MediMind 2.0</title>
 <style>
-:root{--bg:#f4f7f6;--card:#fff;--tx:#14231f;--mut:#6b7c77;--pri:#0f9d83;--on:#fff;--soft:#e0f5f0;--bad:#d64545;--bd:#e3eae8;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
-@media(prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#0f1715;--card:#18231f;--tx:#e8f2ef;--mut:#8fa29c;--pri:#2cc4a6;--on:#06201a;--soft:#173a33;--bad:#ff7a7a;--bd:#263631}}
-:root[data-theme="dark"]{--bg:#0f1715;--card:#18231f;--tx:#e8f2ef;--mut:#8fa29c;--pri:#2cc4a6;--on:#06201a;--soft:#173a33;--bad:#ff7a7a;--bd:#263631}
-*{box-sizing:border-box}html,body{margin:0}
-body{background:var(--bg);color:var(--tx);font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
-.app{max-width:440px;margin:0 auto;min-height:100vh;padding:20px 16px 96px}
-h1{font-size:22px;margin:4px 0 2px}.sub{color:var(--mut);font-size:14px;margin:0 0 16px}
-.card{background:var(--card);border:1px solid var(--bd);border-radius:16px;padding:14px;margin-bottom:12px}
-.prog{height:10px;background:var(--soft);border-radius:9px;overflow:hidden;margin-top:10px}
-.prog i{display:block;height:100%;background:var(--pri);width:0;transition:width .3s}
-.row{display:flex;align-items:center;gap:12px}
-.time{font-weight:700;font-size:15px;min-width:64px}
-.info{flex:1}.info b{display:block}.info span{color:var(--mut);font-size:13px}
-.done .info b{text-decoration:line-through;color:var(--mut)}
-button{font:inherit;cursor:pointer;border:0;border-radius:12px;padding:10px 14px}
-.chk{width:40px;height:40px;border-radius:50%;background:var(--soft);color:var(--pri);font-size:20px;padding:0}
-.done .chk{background:var(--pri);color:var(--on)}
-.del{background:none;color:var(--bad);padding:6px;font-size:13px}
-.pri{background:var(--pri);color:var(--on);font-weight:600}
-.ghost{background:var(--soft);color:var(--pri);font-weight:600}
-.fab{position:fixed;right:max(16px,calc(50% - 204px));bottom:calc(20px + env(safe-area-inset-bottom,0px));width:56px;height:56px;border-radius:50%;font-size:28px;padding:0;box-shadow:0 4px 14px rgba(0,0,0,.25)}
-.empty{text-align:center;color:var(--mut);padding:24px 0}
-.sheet{display:none;position:fixed;inset:0;background:rgba(0,0,0,.45);align-items:flex-end;justify-content:center;z-index:5}
-.sheet.on{display:flex}
-.sheet form{background:var(--card);width:100%;max-width:440px;border-radius:20px 20px 0 0;padding:20px 16px calc(20px + env(safe-area-inset-bottom,0px))}
-label{display:block;font-size:13px;color:var(--mut);margin:10px 0 4px}
-input{width:100%;font:inherit;padding:11px;border-radius:10px;border:1px solid var(--bd);background:var(--bg);color:var(--tx)}
-.banner{position:fixed;left:12px;right:12px;top:calc(12px + env(safe-area-inset-top,0px));max-width:416px;margin:0 auto;background:var(--pri);color:var(--on);border-radius:16px;padding:14px;z-index:9;display:none;box-shadow:0 6px 20px rgba(0,0,0,.3)}
-.banner.on{display:block}.banner .acts{display:flex;gap:8px;margin-top:10px}
-.banner button{background:var(--on);color:var(--pri);font-weight:700;flex:1}
-</style></head><body>
-<div class="banner" id="banner"><b id="bt">💊 Time for your medicine</b><div id="bd"></div>
-<div class="acts"><button id="bTake">Taken</button><button id="bSnz">Snooze 10 min</button></div></div>
-<div class="app">
-<h1>MediMind</h1><p class="sub" id="date"></p>
-<div class="card"><div class="row"><b id="sum">0 of 0 taken</b></div><div class="prog"><i id="bar"></i></div></div>
-<div id="list"></div>
-<button class="ghost" id="test" style="width:100%">🔔 Preview a reminder</button>
-</div>
-<button class="pri fab" id="add" aria-label="Add medicine">+</button>
-<div class="sheet" id="sheet"><form id="f">
-<b style="font-size:18px">Add medicine</b>
-<label>Name</label><input id="n" placeholder="e.g. Vitamin D" required>
-<label>Dose</label><input id="d" placeholder="e.g. 1 tablet" required>
-<label>Time</label><input id="t" type="time" value="09:00" required>
-<div class="row" style="margin-top:16px"><button type="button" class="ghost" id="cancel" style="flex:1">Cancel</button><button class="pri" style="flex:1">Save</button></div>
-</form></div>
-<script>
-var KEY="medimind-v1",meds=[];
-try{meds=JSON.parse(localStorage.getItem(KEY)||"[]")}catch(e){}
-if(!meds.length)meds=[{id:1,name:"Vitamin D",dose:"1 tablet",time:"08:00",taken:false},{id:2,name:"Metformin",dose:"500 mg",time:"13:30",taken:false},{id:3,name:"Omega-3",dose:"2 capsules",time:"21:00",taken:false}];
-function save(){try{localStorage.setItem(KEY,JSON.stringify(meds))}catch(e){}try{if(window.Android)Android.sync(JSON.stringify(meds))}catch(e){}}
-function $(i){return document.getElementById(i)}
-function esc(s){return String(s).replace(/[&<>"]/g,function(c){return{"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]})}
-function fmt(t){var p=t.split(":"),h=+p[0];return(h%12||12)+":"+p[1]+" "+(h<12?"AM":"PM")}
-function render(){
-  meds.sort(function(a,b){return a.time<b.time?-1:1});
-  var n=meds.filter(function(m){return m.taken}).length;
-  $("sum").textContent=n+" of "+meds.length+" taken today";
-  $("bar").style.width=(meds.length?n/meds.length*100:0)+"%";
-  $("list").innerHTML=meds.length?meds.map(function(m){
-    return '<div class="card row '+(m.taken?"done":"")+'"><div class="time">'+fmt(m.time)+'</div><div class="info"><b>'+esc(m.name)+'</b><span>'+esc(m.dose)+'</span></div><button class="del" data-del="'+m.id+'">Delete</button><button class="chk" data-id="'+m.id+'" aria-label="Mark taken">✓</button></div>'}).join(""):'<div class="empty">No medicines yet.<br>Tap + to add one.</div>';
+:root{
+  color-scheme:light;
+  --bg:#f3f7f6;--surface:#fff;--surface2:#edf5f2;--text:#162722;
+  --muted:#70827c;--primary:#0f9d83;--primary2:#087764;--line:#e0eae6;
+  --good:#16845f;--goodbg:#e5f5ed;--warn:#a46b13;--warnbg:#fff4d9;
+  --bad:#bd4545;--badbg:#ffeded;--shadow:0 8px 28px rgba(20,65,53,.06);
+  --radius:18px;--navh:72px;
 }
-$("list").onclick=function(e){
-  var t=e.target,id=+(t.dataset.id||t.dataset.del);if(!id)return;
-  if(t.dataset.del)meds=meds.filter(function(m){return m.id!==id});
-  else meds.forEach(function(m){if(m.id===id)m.taken=!m.taken});
-  save();render();
+:root[data-theme="dark"]{
+  color-scheme:dark;--bg:#0d1714;--surface:#17241f;--surface2:#20332c;
+  --text:#e9f4ef;--muted:#9aafa5;--primary:#35c5a7;--primary2:#65d9c0;
+  --line:#2c4038;--good:#65d5a2;--goodbg:#173d30;--warn:#f0c36c;
+  --warnbg:#3c321d;--bad:#ff9292;--badbg:#432727;--shadow:0 8px 28px rgba(0,0,0,.18);
+}
+*{box-sizing:border-box}
+html,body{margin:0;min-height:100%;background:var(--bg);color:var(--text);font-family:Inter,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+body{padding:env(safe-area-inset-top) 0 0}
+button,input,select,textarea{font:inherit}
+button{cursor:pointer}
+.app{width:min(100%,760px);margin:0 auto;min-height:100vh;padding:18px 18px calc(var(--navh) + 30px + env(safe-area-inset-bottom))}
+.header{display:flex;align-items:center;justify-content:space-between;gap:14px;margin-bottom:20px}
+.brand{display:flex;align-items:center;gap:10px}
+.logo{width:42px;height:42px;border-radius:14px;display:grid;place-items:center;background:var(--primary);color:#fff;font-size:22px;font-weight:800}
+.brand h1{font-size:20px;line-height:1.1;margin:0;letter-spacing:-.5px}
+.brand p{font-size:12px;color:var(--muted);margin:4px 0 0}
+.header-actions{display:flex;gap:8px;align-items:center}
+.icon-btn{width:40px;height:40px;border-radius:13px;border:1px solid var(--line);background:var(--surface);color:var(--text);font-size:17px}
+.member-select{max-width:145px;border:1px solid var(--line);background:var(--surface);color:var(--text);border-radius:12px;padding:9px 10px;font-size:13px}
+.page-title{font-size:25px;letter-spacing:-.7px;margin:5px 0 4px}
+.page-subtitle{font-size:13px;color:var(--muted);margin:0 0 18px}
+.panel{background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);padding:17px;margin-bottom:14px;box-shadow:var(--shadow)}
+.panel-head{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:12px}
+.panel h2{font-size:15px;margin:0;font-weight:750}
+.panel h3{font-size:14px;margin:0 0 5px}
+.muted{color:var(--muted)}
+.small{font-size:12px}
+.kicker{font-size:11px;font-weight:800;letter-spacing:1px;color:var(--muted);text-transform:uppercase}
+.hero{background:linear-gradient(135deg,#087764,#13a98c);border:0;color:white;padding:20px}
+.hero .muted{color:rgba(255,255,255,.8)}
+.hero .kicker{color:rgba(255,255,255,.8)}
+.progress{height:9px;border-radius:20px;background:rgba(255,255,255,.22);overflow:hidden;margin:15px 0 9px}
+.progress span{display:block;height:100%;width:0;background:#fff;border-radius:20px;transition:width .25s}
+.hero-row{display:flex;align-items:flex-end;justify-content:space-between;gap:10px}
+.hero-number{font-size:32px;font-weight:800;letter-spacing:-1px}
+.stat-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:9px}
+.stat{background:var(--surface2);border-radius:14px;padding:12px;min-width:0}
+.stat strong{display:block;font-size:21px;letter-spacing:-.5px;margin-top:5px}
+.stat span{font-size:11px;color:var(--muted)}
+.action-row{display:flex;gap:8px;flex-wrap:wrap}
+.btn{border:0;border-radius:12px;padding:11px 14px;font-weight:700;font-size:13px}
+.btn-primary{background:var(--primary);color:#fff}
+.btn-secondary{background:var(--surface2);color:var(--primary2)}
+.btn-outline{background:var(--surface);border:1px solid var(--line);color:var(--text)}
+.btn-danger{background:var(--badbg);color:var(--bad)}
+.btn-small{padding:7px 10px;font-size:11px;border-radius:9px}
+.btn:disabled{opacity:.45;cursor:not-allowed}
+.medicine-row{display:flex;align-items:center;gap:12px;padding:12px 0;border-top:1px solid var(--line)}
+.medicine-row:first-child{border-top:0}
+.pill-icon{width:42px;height:42px;border-radius:14px;background:var(--surface2);display:grid;place-items:center;font-size:20px;flex:none}
+.medicine-info{flex:1;min-width:0}
+.medicine-info strong{display:block;font-size:14px;overflow-wrap:anywhere}
+.medicine-info span{font-size:12px;color:var(--muted)}
+.time-chip{font-size:11px;color:var(--muted);white-space:nowrap}
+.status{display:inline-flex;align-items:center;gap:5px;border-radius:20px;padding:5px 8px;font-size:10px;font-weight:800;letter-spacing:.2px;white-space:nowrap}
+.status-TAKEN{color:var(--good);background:var(--goodbg)}
+.status-MISSED{color:var(--bad);background:var(--badbg)}
+.status-SKIPPED{color:var(--warn);background:var(--warnbg)}
+.status-PENDING{color:var(--muted);background:var(--surface2)}
+.empty{padding:25px 12px;text-align:center;color:var(--muted);font-size:13px}
+.empty-icon{font-size:28px;margin-bottom:8px}
+.form-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.field{min-width:0}
+.field.full{grid-column:1/-1}
+label{display:block;font-size:12px;color:var(--muted);font-weight:650;margin:0 0 6px}
+input,select,textarea{width:100%;min-width:0;border:1px solid var(--line);border-radius:11px;background:var(--bg);color:var(--text);padding:11px 12px;outline:none}
+input:focus,select:focus,textarea:focus{border-color:var(--primary);box-shadow:0 0 0 3px rgba(15,157,131,.12)}
+textarea{resize:vertical;min-height:76px}
+.form-actions{display:flex;gap:9px;justify-content:flex-end;margin-top:14px}
+.segment{display:flex;gap:6px;background:var(--surface2);padding:4px;border-radius:12px}
+.segment button{flex:1;border:0;background:transparent;color:var(--muted);border-radius:9px;padding:8px 5px;font-size:11px;font-weight:750}
+.segment button.active{background:var(--surface);color:var(--primary2);box-shadow:0 1px 5px rgba(0,0,0,.08)}
+.chart{display:flex;align-items:flex-end;gap:8px;height:126px;padding:12px 4px 0;border-bottom:1px solid var(--line)}
+.chart-col{height:100%;flex:1;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;gap:5px;min-width:0}
+.chart-track{height:90px;width:min(100%,26px);background:var(--surface2);border-radius:8px 8px 4px 4px;display:flex;align-items:flex-end;overflow:hidden}
+.chart-bar{width:100%;background:var(--primary);min-height:2px;border-radius:8px 8px 3px 3px}
+.chart-col small{font-size:9px;color:var(--muted)}
+.chart-col b{font-size:9px;font-weight:700}
+.history-item{display:grid;grid-template-columns:1fr auto;gap:8px;padding:12px 0;border-top:1px solid var(--line)}
+.history-item:first-child{border-top:0}
+.history-item strong{font-size:13px;display:block}
+.history-item p{font-size:11px;color:var(--muted);margin:4px 0 0}
+.metric-item{padding:11px 0;border-top:1px solid var(--line);display:flex;align-items:center;justify-content:space-between;gap:10px}
+.metric-item:first-child{border-top:0}
+.metric-item strong{font-size:13px}
+.metric-value{font-weight:800;font-size:14px}
+.tag{padding:4px 8px;border-radius:9px;background:var(--surface2);font-size:10px;color:var(--muted)}
+.member-card{display:flex;align-items:center;gap:10px;padding:10px 0;border-top:1px solid var(--line)}
+.avatar{width:36px;height:36px;display:grid;place-items:center;border-radius:50%;background:var(--surface2);color:var(--primary2);font-weight:800}
+.member-card .grow{flex:1}
+.member-card strong{display:block;font-size:13px}
+.rx-card{display:flex;gap:12px;align-items:center;padding:12px 0;border-top:1px solid var(--line)}
+.rx-thumb{width:54px;height:64px;display:grid;place-items:center;object-fit:cover;border-radius:9px;background:var(--surface2);font-size:21px}
+.rx-card .grow{flex:1;min-width:0}
+.rx-card strong{font-size:13px;display:block}
+.rx-card p{font-size:11px;color:var(--muted);margin:4px 0}
+.bottom-nav{position:fixed;bottom:0;left:0;right:0;z-index:4;background:var(--surface);border-top:1px solid var(--line);padding:8px 10px calc(8px + env(safe-area-inset-bottom));display:flex;justify-content:center;gap:4px}
+.bottom-nav button{width:min(16.666%,112px);background:transparent;border:0;color:var(--muted);border-radius:13px;padding:7px 3px;font-size:10px;font-weight:700}
+.bottom-nav button .nav-icon{display:block;font-size:18px;margin-bottom:3px}
+.bottom-nav button.active{background:var(--surface2);color:var(--primary2)}
+.toast{position:fixed;bottom:calc(var(--navh) + 18px + env(safe-area-inset-bottom));left:50%;transform:translate(-50%,15px);background:var(--text);color:var(--surface);padding:11px 16px;border-radius:12px;font-size:12px;z-index:20;opacity:0;pointer-events:none;transition:.2s;max-width:calc(100vw - 30px);text-align:center}
+.toast.show{opacity:1;transform:translate(-50%,0)}
+.modal{display:none;position:fixed;inset:0;background:rgba(0,0,0,.62);z-index:30;align-items:center;justify-content:center;padding:18px}
+.modal.show{display:flex}
+.modal-box{width:min(100%,560px);max-height:90vh;overflow:auto;background:var(--surface);border-radius:18px;padding:16px}
+.modal-box img{width:100%;max-height:70vh;object-fit:contain;border-radius:12px}
+.disclaimer{font-size:10px;color:var(--muted);line-height:1.5;margin-top:12px}
+.hidden{display:none!important}
+@media(min-width:620px){
+ .app{padding:24px 28px calc(var(--navh) + 30px)}
+ .header{margin-bottom:25px}
+ .panel{padding:20px}
+ .two-col{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+}
+@media(max-width:380px){
+ .app{padding-left:12px;padding-right:12px}
+ .member-select{max-width:112px}
+ .form-grid{grid-template-columns:1fr}
+ .field.full{grid-column:auto}
+ .medicine-row{gap:8px}
+}
+</style>
+</head>
+<body>
+<div class="app">
+  <header class="header">
+    <div class="brand">
+      <div class="logo" aria-label="MediMind capsule logo"><svg viewBox="0 0 100 100" width="30" height="30" role="img" aria-hidden="true"><g transform="rotate(-38 50 50)"><path d="M28 31h44a19 19 0 0 1 0 38H28a19 19 0 0 1 0-38Z" fill="#fff"/><path d="M50 31H28a19 19 0 0 0 0 38h22Z" fill="#d92332"/><path d="M50 32v36" stroke="#cbd5d3" stroke-width="2"/></g></svg></div>
+      <div><h1>MediMind</h1><p>Family health, made simpler</p></div>
+    </div>
+    <div class="header-actions">
+      <select id="memberSelect" class="member-select" aria-label="Active family member"></select>
+      <button id="langToggle" class="icon-btn" aria-label="Switch language">हिं</button><button id="themeToggle" class="icon-btn" aria-label="Toggle theme">◐</button>
+    </div>
+  </header>
+  <main id="page"></main>
+</div>
+
+<nav class="bottom-nav" aria-label="Main navigation">
+  <button data-tab="home" class="active"><span class="nav-icon">⌂</span><span class="nav-label">Home</span></button>
+  <button data-tab="medicines"><span class="nav-icon">✚</span><span class="nav-label">Medicines</span></button>
+  <button data-tab="history"><span class="nav-icon">◷</span><span class="nav-label">History</span></button>
+  <button data-tab="health"><span class="nav-icon">♡</span><span class="nav-label">Health</span></button>
+  <button data-tab="profile"><span class="nav-icon">☻</span><span class="nav-label">Profile</span></button>
+  <button data-tab="nearby"><span class="nav-icon">⌖</span><span class="nav-label">Nearby</span></button>
+</nav>
+<div class="toast" id="toast" role="status"></div>
+<div class="modal" id="imageModal" role="dialog" aria-modal="true">
+  <div class="modal-box">
+    <div class="panel-head"><strong>Prescription preview</strong><button class="btn btn-outline btn-small" id="closeImage">Close</button></div>
+    <img id="previewImage" alt="Saved prescription">
+  </div>
+</div>
+
+<script>
+(function(){
+'use strict';
+const KEY='medimind-v1';
+const THEME_KEY='medimind-theme';
+const $=id=>document.getElementById(id);
+const today=()=>localDate(new Date());
+function localDate(d){return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')}
+function dateOffset(days){const d=new Date();d.setDate(d.getDate()+days);return localDate(d)}
+function localDateTime(){const d=new Date();return localDate(d)+'T'+String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0')}
+function fmtDate(s){if(!s)return '';const p=s.split('-');return p.length===3?new Date(+p[0],+p[1]-1,+p[2]).toLocaleDateString(undefined,{day:'numeric',month:'short',year:'numeric'}):s}
+function fmtTime(t){if(!t)return '';const p=t.split(':');const d=new Date();d.setHours(+p[0],+p[1],0,0);return d.toLocaleTimeString(undefined,{hour:'numeric',minute:'2-digit'})}
+function esc(v){return String(v==null?'':v).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
+function toast(message){const node=$('toast');node.textContent=message;node.classList.add('show');clearTimeout(toast.timer);toast.timer=setTimeout(()=>node.classList.remove('show'),2600)}
+function safeJson(text,fallback){try{return JSON.parse(text)}catch(_){return fallback}}
+const stored=localStorage.getItem(KEY);
+let medicines=stored===null?[
+ {id:1,name:'Vitamin D',dose:'1 tablet',time:'08:00',taken:false,status:'PENDING'},
+ {id:2,name:'Metformin',dose:'500 mg',time:'13:30',taken:false,status:'PENDING'},
+ {id:3,name:'Omega-3',dose:'2 capsules',time:'21:00',taken:false,status:'PENDING'}
+]:safeJson(stored,[]);
+let family=[];
+let currentMemberId=Number(localStorage.getItem('medimind-member')||0);
+let activeTab='home';
+let historyRows=[];
+let healthRows=[];
+let symptomRows=[];
+let prescriptionRows=[];
+let historyRange='week';
+let theme=localStorage.getItem(THEME_KEY)||'light';
+let lang=localStorage.getItem('medimind-language')||'en';
+
+try{
+ if(window.Android&&Android.bootstrap){
+  const state=safeJson(Android.bootstrap(JSON.stringify(medicines)),null);
+  if(state){medicines=Array.isArray(state.medicines)?state.medicines:medicines;family=Array.isArray(state.members)?state.members:[]}
+ }
+}catch(e){console.error('MediMind bootstrap failed',e)}
+if(!family.length&&window.Android&&Android.familyMembers){family=safeJson(Android.familyMembers(),[])}
+if(!family.length)family=[{id:1,name:'Me',relationship:'Self'}];
+if(!family.some(m=>Number(m.id)===currentMemberId))currentMemberId=Number(family[0].id);
+localStorage.setItem('medimind-member',String(currentMemberId));
+
+function save(){
+ try{localStorage.setItem(KEY,JSON.stringify(medicines))}catch(e){toast('Local browser storage is full')}
+ try{if(window.Android&&Android.sync)Android.sync(JSON.stringify(medicines))}catch(e){console.error(e);toast('Could not sync medicines to local storage')}
+}
+function applyTheme(){document.documentElement.dataset.theme=theme;localStorage.setItem(THEME_KEY,theme);$('themeToggle').textContent=theme==='dark'?'☀':'◐'}
+const HI_TRANSLATIONS = [
+ ['Medicines','दवाइयाँ'],
+ ['History','इतिहास'],
+ ['Health','स्वास्थ्य'],
+ ['Profile','प्रोफ़ाइल'],
+ ['Home','होम'],
+ ['Find healthcare facilities around your current area.','अपने आस-पास स्वास्थ्य सुविधाएँ खोजें।'],
+ ['Open a Google Maps search for hospitals around your current location.','अपने वर्तमान स्थान के आस-पास अस्पताल Google Maps पर खोजें।'],
+ ['Search for nearby clinics and outpatient healthcare services.','आस-पास के क्लिनिक और बाह्य रोगी सेवाएँ खोजें।'],
+ ['Open a map search for urgent-care hospitals near you.','आस-पास के तत्काल चिकित्सा अस्पताल Google Maps पर खोजें।'],
+ ['Google Maps opens outside MediMind. Search results, directions, availability and location permissions are handled by Google Maps. In an emergency, contact your local emergency service.','Google Maps, MediMind के बाहर खुलेगा। खोज परिणाम, दिशा-निर्देश और लोकेशन अनुमतियाँ Google Maps संभालेगा। आपात स्थिति में स्थानीय आपातकालीन सेवा से संपर्क करें।'],
+ ['Family health, made simpler','परिवार का स्वास्थ्य, अब आसान'],
+ ['Today’s medicine progress','आज की दवा प्रगति'],
+ ['scheduled doses taken','निर्धारित खुराक ली गई'],
+ ['Your daily health overview','आपके स्वास्थ्य का दैनिक सारांश'],
+ ['Next scheduled dose','अगली निर्धारित खुराक'],
+ ['Today’s schedule','आज का शेड्यूल'],
+ ['Medicine history','दवा का इतिहास'],
+ ['Review every recorded dose and adherence for ','के लिए दर्ज खुराक और अनुपालन देखें: '],
+ ['Date range','तिथि सीमा'],
+ ['Apply range','सीमा लागू करें'],
+ ['Last 7 days','पिछले 7 दिन'],
+ ['Taken / recorded','ली गई / दर्ज'],
+ ['Dose records','खुराक रिकॉर्ड'],
+ ['No dose records in this date range.','इस तिथि सीमा में कोई खुराक रिकॉर्ड नहीं है।'],
+ ['Health journal','स्वास्थ्य डायरी'],
+ ['Record a measurement','माप दर्ज करें'],
+ ['Measurement','माप'],
+ ['Systolic (mmHg)','सिस्टोलिक (mmHg)'],
+ ['Diastolic (mmHg)','डायस्टोलिक (mmHg)'],
+ ['Blood pressure','रक्तचाप'],
+ ['Blood sugar','रक्त शर्करा'],
+ ['Body weight','शरीर का वज़न'],
+ ['Measurement context','माप का संदर्भ'],
+ ['Date and time','तिथि और समय'],
+ ['Notes (optional)','नोट्स (वैकल्पिक)'],
+ ['Save measurement','माप सेव करें'],
+ ['Recent measurements','हाल के माप'],
+ ['Measurement trends','माप के रुझान'],
+ ['Symptoms and notes','लक्षण और नोट्स'],
+ ['Symptoms','लक्षण'],
+ ['Additional notes','अतिरिक्त नोट्स'],
+ ['Save symptom note','लक्षण नोट सेव करें'],
+ ['Profile & family','प्रोफ़ाइल और परिवार'],
+ ['Manage family profiles, prescription records and doctor reports.','परिवार की प्रोफ़ाइल, पर्चे और डॉक्टर रिपोर्ट प्रबंधित करें।'],
+ ['Family members','परिवार के सदस्य'],
+ ['Selected','चयनित'],
+ ['Add family member','परिवार का सदस्य जोड़ें'],
+ ['Relationship','रिश्ता'],
+ ['Prescription vault','पर्चे संग्रह'],
+ ['Doctor name','डॉक्टर का नाम'],
+ ['Hospital / clinic','अस्पताल / क्लिनिक'],
+ ['Prescription date','पर्चे की तारीख'],
+ ['Prescription photo','पर्चे की फ़ोटो'],
+ ['Save prescription','पर्चा सेव करें'],
+ ['No prescriptions saved for this profile.','इस प्रोफ़ाइल के लिए कोई पर्चा सेव नहीं है।'],
+ ['Doctor visit report','डॉक्टर विज़िट रिपोर्ट'],
+ ['Generate and share PDF','PDF बनाएँ और साझा करें'],
+ ['Appearance','दिखावट'],
+ ['Active medicines','सक्रिय दवाएँ'],
+ ['Add a medicine','दवा जोड़ें'],
+ ['Medicine name','दवा का नाम'],
+ ['Reminder time','रिमाइंडर का समय'],
+ ['Save medicine','दवा सेव करें'],
+ ['Today','आज'],
+ ['View history','इतिहास देखें'],
+ ['View medicines','दवाइयाँ देखें'],
+ ['All caught up','सब पूरा'],
+ ['No pending doses for this profile today.','आज इस प्रोफ़ाइल के लिए कोई लंबित खुराक नहीं है।'],
+ ['No medicines added yet.','अभी कोई दवा नहीं जोड़ी गई है।'],
+ ['Daily reminder','दैनिक रिमाइंडर'],
+ ['Add prescription','पर्चा जोड़ें'],
+ ['Taken','ली गई'],
+ ['Missed','छूटी'],
+ ['Skipped','छोड़ी'],
+ ['Pending','बाकी'],
+ ['Delete','हटाएँ'],
+ ['Light','लाइट'],
+ ['Dark','डार्क'],
+ ['Open Google Maps','Google Maps खोलें'],
+ ['Nearby care','आस-पास स्वास्थ्य सेवाएँ'],
+ ['Hospitals near you','आपके आस-पास अस्पताल'],
+ ['Clinics near you','आपके आस-पास क्लिनिक'],
+ ['Urgent care','तत्काल चिकित्सा सेवा'],
+ ['Find hospitals and clinics using Google Maps.','Google Maps पर अस्पताल और क्लिनिक खोजें।'],
+ ['Open in Google Maps','Google Maps में खोलें'],
+ ['Google Maps opens outside MediMind. Results and location access are handled by Google Maps.','Google Maps, MediMind के बाहर खुलेगा। परिणाम और लोकेशन एक्सेस Google Maps संभालेगा।']
+];
+function localizeHtml(html){
+ if(lang!=='hi')return html;
+ let output=html;
+ HI_TRANSLATIONS.sort((a,b)=>b[0].length-a[0].length).forEach(([en,hi])=>{output=output.split(en).join(hi)});
+ return output;
+}
+function applyLanguage(){
+ document.documentElement.lang=lang==='hi'?'hi':'en';
+ const labels={home:lang==='hi'?'होम':'Home',medicines:lang==='hi'?'दवाइयाँ':'Medicines',history:lang==='hi'?'इतिहास':'History',health:lang==='hi'?'स्वास्थ्य':'Health',profile:lang==='hi'?'प्रोफ़ाइल':'Profile',nearby:lang==='hi'?'आस-पास':'Nearby'};
+ document.querySelectorAll('.bottom-nav [data-tab]').forEach(button=>{const node=button.querySelector('.nav-label');if(node)node.textContent=labels[button.dataset.tab]||button.dataset.tab});
+ $('langToggle').textContent=lang==='hi'?'EN':'हिं';
+ $('langToggle').setAttribute('aria-label',lang==='hi'?'Switch to English':'हिंदी में बदलें');
+ const subtitle=document.querySelector('.brand p');if(subtitle)subtitle.textContent=lang==='hi'?'परिवार का स्वास्थ्य, अब आसान':'Family health, made simpler';
+ localStorage.setItem('medimind-language',lang);
+}
+applyTheme();
+applyLanguage();
+function currentMember(){return family.find(m=>Number(m.id)===currentMemberId)||family[0]}
+function memberMeds(){return medicines.filter(m=>Number(m.memberId||1)===currentMemberId)}
+function statusOf(m){return String(m.status||(m.taken?'TAKEN':'PENDING')).toUpperCase()}
+function statusBadge(status){const s=String(status||'PENDING').toUpperCase();const labels={TAKEN:'Taken',MISSED:'Missed',SKIPPED:'Skipped',PENDING:'Pending'};return '<span class="status status-'+s+'">'+(labels[s]||'Pending')+'</span>'}
+function headerMember(){const select=$('memberSelect');select.innerHTML=family.map(m=>'<option value="'+m.id+'" '+(Number(m.id)===currentMemberId?'selected':'')+'>'+esc(m.name)+'</option>').join('')}
+function switchTab(tab){activeTab=tab;document.querySelectorAll('.bottom-nav button').forEach(b=>b.classList.toggle('active',b.dataset.tab===tab));renderPage()}
+function markDose(id,date,time,status){
+ const med=medicines.find(m=>Number(m.id)===Number(id));
+ try{if(window.Android&&Android.setDoseStatus)Android.setDoseStatus(String(id),date,time,status)}catch(e){toast('Could not save dose status');return}
+ if(date===today()&&med){med.status=status;med.taken=status==='TAKEN';save()}
+ toast('Dose marked '+status.toLowerCase());
+ if(activeTab==='history')loadHistory();else renderPage()
+}
+function doseButtons(id,date,time,current){
+ return '<div class="action-row" style="margin-top:8px">'+
+ '<button class="btn btn-small '+(current==='TAKEN'?'btn-primary':'btn-secondary')+'" data-dose="'+id+'" data-date="'+date+'" data-time="'+time+'" data-status="TAKEN">Taken</button>'+
+ '<button class="btn btn-small '+(current==='MISSED'?'btn-danger':'btn-outline')+'" data-dose="'+id+'" data-date="'+date+'" data-time="'+time+'" data-status="MISSED">Missed</button>'+
+ '<button class="btn btn-small '+(current==='SKIPPED'?'btn-secondary':'btn-outline')+'" data-dose="'+id+'" data-date="'+date+'" data-time="'+time+'" data-status="SKIPPED">Skipped</button></div>'
+}
+function renderHome(){
+ const list=memberMeds().sort((a,b)=>(a.time||'').localeCompare(b.time||''));
+ const taken=list.filter(m=>statusOf(m)==='TAKEN').length;
+ const total=list.length;
+ const percent=total?Math.round(taken/total*100):0;
+ const next=list.find(m=>statusOf(m)==='PENDING');
+ const dateText=new Date().toLocaleDateString(undefined,{weekday:'long',month:'long',day:'numeric'});
+ return '<h2 class="page-title">Good '+(new Date().getHours()<12?'morning':new Date().getHours()<17?'afternoon':'evening')+', '+esc(currentMember().name.split(' ')[0])+'</h2>'+
+ '<p class="page-subtitle">'+dateText+' · Your daily health overview</p>'+
+ '<section class="panel hero"><div class="hero-row"><div><div class="kicker">Today’s medicine progress</div><div class="hero-number">'+taken+' <span style="font-size:17px;font-weight:600">/ '+total+'</span></div><div class="muted small">scheduled doses taken</div></div><div style="font-size:36px">✚</div></div><div class="progress"><span style="width:'+percent+'%"></span></div><div class="hero-row"><span class="muted small">'+percent+'% completed</span><span class="muted small">'+(total-taken)+' remaining or not recorded</span></div></section>'+
+ '<div class="stat-grid" style="margin-bottom:14px"><div class="stat"><span>Medicines</span><strong>'+total+'</strong><span>active schedules</span></div><div class="stat"><span>Taken</span><strong>'+taken+'</strong><span>today</span></div><div class="stat"><span>To review</span><strong>'+list.filter(m=>['MISSED','SKIPPED'].includes(statusOf(m))).length+'</strong><span>missed / skipped</span></div></div>'+
+ '<section class="panel"><div class="panel-head"><h2>Next scheduled dose</h2><span class="tag">'+(next?fmtTime(next.time):'All caught up')+'</span></div>'+(next?'<h3>'+esc(next.name)+'</h3><p class="muted small">'+esc(next.dose)+'</p><div class="action-row"><button class="btn btn-primary" data-dose="'+next.id+'" data-date="'+today()+'" data-time="'+next.time+'" data-status="TAKEN">Mark as taken</button><button class="btn btn-outline" data-go="medicines">View medicines</button></div>':'<p class="muted small">No pending doses for this profile today.</p>')+'</section>'+
+ '<section class="panel"><div class="panel-head"><h2>Today’s schedule</h2><button class="btn btn-secondary btn-small" data-go="history">View history</button></div>'+
+ (list.length?list.map(m=>'<div class="medicine-row"><div class="pill-icon">💊</div><div class="medicine-info"><strong>'+esc(m.name)+'</strong><span>'+esc(m.dose)+'</span></div><div style="text-align:right"><div class="time-chip">'+fmtTime(m.time)+'</div>'+statusBadge(statusOf(m))+'</div></div>'):'<div class="empty"><div class="empty-icon">💊</div>No medicines added yet.</div>')+'</section>'+
+ '<div class="action-row"><button class="btn btn-primary" data-go="medicines">＋ Add medicine</button><button class="btn btn-secondary" data-go="health">＋ Log health</button></div>';
+}
+function renderMedicines(){
+ const list=memberMeds().sort((a,b)=>(a.time||'').localeCompare(b.time||''));
+ return '<h2 class="page-title">Medicines</h2><p class="page-subtitle">Daily schedules and dose actions for '+esc(currentMember().name)+'.</p>'+
+ '<section class="panel"><div class="panel-head"><h2>Add a medicine</h2><span class="tag">Daily reminder</span></div>'+
+ '<form id="medicineForm"><div class="form-grid">'+
+ '<div class="field full"><label for="medicineName">Medicine name</label><input id="medicineName" maxlength="100" required placeholder="e.g. Vitamin D"></div>'+
+ '<div class="field"><label for="medicineDose">Dose</label><input id="medicineDose" maxlength="60" required placeholder="e.g. 1 tablet"></div>'+
+ '<div class="field"><label for="medicineTime">Reminder time</label><input id="medicineTime" type="time" value="09:00" required></div>'+
+ '</div><div class="form-actions"><button class="btn btn-primary" type="submit">Save medicine</button></div></form></section>'+
+ '<section class="panel"><div class="panel-head"><h2>Active medicines</h2><span class="tag">'+list.length+' total</span></div>'+
+ (list.length?list.map(m=>'<div class="medicine-row"><div class="pill-icon">💊</div><div class="medicine-info"><strong>'+esc(m.name)+'</strong><span>'+esc(m.dose)+' · '+fmtTime(m.time)+'</span><div style="margin-top:5px">'+statusBadge(statusOf(m))+'</div>'+doseButtons(m.id,today(),m.time,statusOf(m))+'</div><button class="btn btn-small btn-danger" data-remove="'+m.id+'" aria-label="Delete '+esc(m.name)+'">Delete</button></div>'):'<div class="empty"><div class="empty-icon">＋</div>Add your first medicine above.</div>')+'</section>'+
+ '<p class="disclaimer">MediMind records the schedule you enter. It does not recommend medicines or change prescribed doses. Confirm medicine instructions with your healthcare professional.</p>';
+}
+function readDoseRows(from,to){
+ try{return window.Android&&Android.doseHistory?safeJson(Android.doseHistory(from,to),[]):[]}catch(e){console.error(e);return []}
+}
+function renderChart(rows){
+ const days=[];for(let i=6;i>=0;i--)days.push(dateOffset(-i));
+ return '<div class="chart">'+days.map(day=>{
+  const entries=rows.filter(r=>r.date===day&&Number(r.memberId||1)===currentMemberId);
+  const finalized=entries.filter(r=>r.status!=='PENDING');
+  const taken=finalized.filter(r=>r.status==='TAKEN').length;
+  const ratio=finalized.length?Math.round(taken/finalized.length*100):0;
+  return '<div class="chart-col"><b>'+(finalized.length?ratio+'%':'—')+'</b><div class="chart-track"><div class="chart-bar" style="height:'+ratio+'%"></div></div><small>'+new Date(day+'T12:00:00').toLocaleDateString(undefined,{weekday:'short'})+'</small></div>'
+ }).join('')+'</div>'
+}
+function renderHistory(){
+ const from=$('historyFrom')?.value||dateOffset(-6);
+ const to=$('historyTo')?.value||today();
+ historyRows=readDoseRows(from,to).filter(r=>Number(r.memberId||1)===currentMemberId);
+ const finalized=historyRows.filter(r=>r.status!=='PENDING');
+ const taken=finalized.filter(r=>r.status==='TAKEN').length;
+ const missed=finalized.filter(r=>r.status==='MISSED').length;
+ const skipped=finalized.filter(r=>r.status==='SKIPPED').length;
+ const adherence=finalized.length?Math.round(taken/finalized.length*100):0;
+ const weeklyRows=readDoseRows(dateOffset(-6),today()).filter(r=>Number(r.memberId||1)===currentMemberId&&r.status!=='PENDING');
+ const monthlyRows=readDoseRows(dateOffset(-29),today()).filter(r=>Number(r.memberId||1)===currentMemberId&&r.status!=='PENDING');
+ const weeklyRate=weeklyRows.length?Math.round(weeklyRows.filter(r=>r.status==='TAKEN').length/weeklyRows.length*100):0;
+ const monthlyRate=monthlyRows.length?Math.round(monthlyRows.filter(r=>r.status==='TAKEN').length/monthlyRows.length*100):0;
+ return '<h2 class="page-title">Medicine history</h2><p class="page-subtitle">Review every recorded dose and adherence for '+esc(currentMember().name)+'.</p>'+
+ '<section class="panel"><div class="panel-head"><h2>Date range</h2><span class="tag">Local records</span></div><div class="form-grid"><div class="field"><label for="historyFrom">From</label><input type="date" id="historyFrom" value="'+esc(from)+'"></div><div class="field"><label for="historyTo">To</label><input type="date" id="historyTo" value="'+esc(to)+'"></div></div><div class="form-actions"><button class="btn btn-primary" id="applyHistory">Apply range</button></div></section>'+
+ '<div class="stat-grid" style="margin-bottom:9px"><div class="stat"><span>Weekly</span><strong>'+weeklyRate+'%</strong><span>last 7 days</span></div><div class="stat"><span>Monthly</span><strong>'+monthlyRate+'%</strong><span>last 30 days</span></div><div class="stat"><span>Selected range</span><strong>'+adherence+'%</strong><span>taken / recorded</span></div></div>'+
+ '<div class="stat-grid" style="margin-bottom:14px"><div class="stat"><span>Missed</span><strong>'+missed+'</strong><span>doses</span></div><div class="stat"><span>Skipped</span><strong>'+skipped+'</strong><span>doses</span></div><div class="stat"><span>Recorded</span><strong>'+finalized.length+'</strong><span>finalized doses</span></div></div>'+
+ '<section class="panel"><div class="panel-head"><h2>Last 7 days</h2><span class="tag">Taken rate</span></div>'+renderChart(readDoseRows(dateOffset(-6),today()))+'</section>'+
+ '<section class="panel"><div class="panel-head"><h2>Dose records</h2><span class="tag">'+historyRows.length+' records</span></div>'+
+ (historyRows.length?historyRows.slice().sort((a,b)=>(b.date+b.time).localeCompare(a.date+a.time)).map(r=>'<div class="history-item"><div><strong>'+esc(r.medicineName)+'</strong><p>'+fmtDate(r.date)+' · '+fmtTime(r.time)+' · '+esc(r.dose||'')+'</p></div>'+statusBadge(r.status)+'<div style="grid-column:1/-1">'+doseButtons(r.medicineId,r.date,r.time,r.status)+'</div></div>').join(''):'<div class="empty">No dose records in this date range.</div>')+'</section>'+
+ '<p class="disclaimer">Adherence is calculated as Taken divided by finalized dose records (Taken + Missed + Skipped). Pending future doses are excluded. This percentage is a recordkeeping aid, not a measure of treatment effectiveness.</p>';
+}
+function readHealth(){try{return window.Android&&Android.healthEntries?safeJson(Android.healthEntries(String(currentMemberId)),[]):[]}catch(e){return []}}
+function readSymptoms(){try{return window.Android&&Android.symptoms?safeJson(Android.symptoms(String(currentMemberId)),[]):[]}catch(e){return []}}
+function metricValue(r){return r.type==='BP'?Math.round(r.value1)+'/'+Math.round(r.value2||0)+' '+r.unit:Number(r.value1).toFixed(1)+' '+r.unit}
+function miniMetricChart(rows,type){
+ const entries=rows.filter(r=>r.type===type).slice(0,8).reverse();
+ if(!entries.length)return '<div class="empty">No '+type.toLowerCase()+' entries yet.</div>';
+ const max=Math.max(...entries.map(r=>r.value1),1);
+ return '<div class="chart">'+entries.map(r=>'<div class="chart-col"><b>'+Number(r.value1).toFixed(type==='WEIGHT'?1:0)+'</b><div class="chart-track"><div class="chart-bar" style="height:'+Math.max(4,Math.round(r.value1/max*100))+'%"></div></div><small>'+new Date(r.recordedAt).toLocaleDateString(undefined,{day:'numeric',month:'short'})+'</small></div>').join('')+'</div>';
+}
+function renderHealth(){
+ healthRows=readHealth();symptomRows=readSymptoms();
+ return '<h2 class="page-title">Health journal</h2><p class="page-subtitle">Keep a private record of measurements, symptoms and notes.</p>'+
+ '<section class="panel"><div class="panel-head"><h2>Record a measurement</h2><span class="tag">Manual entry</span></div>'+
+ '<form id="healthForm"><div class="form-grid"><div class="field full"><label for="healthType">Measurement</label><select id="healthType"><option value="BP">Blood pressure</option><option value="SUGAR">Blood sugar</option><option value="WEIGHT">Body weight</option></select></div>'+
+ '<div class="field"><label id="value1Label" for="healthValue1">Systolic (mmHg)</label><input id="healthValue1" type="number" step="0.1" min="1" max="1000" required placeholder="e.g. 120"></div>'+
+ '<div class="field" id="value2Field"><label for="healthValue2">Diastolic (mmHg)</label><input id="healthValue2" type="number" step="0.1" min="1" max="300" placeholder="e.g. 80"></div>'+
+ '<div class="field" id="unitField"><label for="healthUnit">Unit</label><select id="healthUnit"><option value="mmHg">mmHg</option><option value="mg/dL">mg/dL</option><option value="mmol/L">mmol/L</option><option value="kg">kg</option></select></div>'+
+ '<div class="field" id="contextField"><label for="healthContext">Measurement context</label><select id="healthContext"><option value="">Not specified</option><option>Fasting</option><option>Before meal</option><option>After meal</option><option>Bedtime</option><option>Other</option></select></div>'+
+ '<div class="field full"><label for="healthDate">Date and time</label><input id="healthDate" type="datetime-local" value="'+localDateTime()+'"></div>'+
+ '<div class="field full"><label for="healthNotes">Notes (optional)</label><textarea id="healthNotes" maxlength="1000" placeholder="Any additional context..."></textarea></div></div>'+
+ '<div class="form-actions"><button class="btn btn-primary" type="submit">Save measurement</button></div></form></section>'+
+ '<section class="panel"><div class="panel-head"><h2>Recent measurements</h2><span class="tag">'+healthRows.length+' entries</span></div>'+
+ (healthRows.length?healthRows.slice(0,12).map(r=>'<div class="metric-item"><div><strong>'+({BP:'Blood pressure',SUGAR:'Blood sugar',WEIGHT:'Weight'}[r.type]||esc(r.type))+'</strong><div class="small muted">'+new Date(r.recordedAt).toLocaleString()+(r.context?' · '+esc(r.context):'')+'</div></div><div class="metric-value">'+metricValue(r)+'</div></div>').join(''):'<div class="empty">Your measurements will appear here.</div>')+'</section>'+
+ '<section class="panel"><div class="panel-head"><h2>Measurement trends</h2><span class="tag">Recent entries</span></div><h3>Blood pressure · systolic</h3>'+miniMetricChart(healthRows,'BP')+'<h3 style="margin-top:18px">Blood sugar</h3>'+miniMetricChart(healthRows,'SUGAR')+'<h3 style="margin-top:18px">Weight</h3>'+miniMetricChart(healthRows,'WEIGHT')+'</section>'+
+ '<section class="panel"><div class="panel-head"><h2>Symptoms and notes</h2></div><form id="symptomForm"><div class="field"><label for="symptomText">Symptoms</label><input id="symptomText" maxlength="500" required placeholder="Describe what you noticed"></div><div class="field" style="margin-top:10px"><label for="symptomNotes">Additional notes</label><textarea id="symptomNotes" maxlength="1000"></textarea></div><div class="field" style="margin-top:10px"><label for="symptomDate">Date and time</label><input id="symptomDate" type="datetime-local" value="'+localDateTime()+'"></div><div class="form-actions"><button class="btn btn-primary" type="submit">Save symptom note</button></div></form>'+
+ (symptomRows.length?'<div style="margin-top:14px">'+symptomRows.slice(0,10).map(s=>'<div class="history-item"><div><strong>'+esc(s.symptoms)+'</strong><p>'+new Date(s.recordedAt).toLocaleString()+'</p>'+(s.notes?'<p>'+esc(s.notes)+'</p>':'')+'</div></div>').join('')+'</div>':'<div class="empty">No symptom notes yet.</div>')+'</section>'+
+ '<p class="disclaimer">Measurements and symptom notes are user-entered records. MediMind does not diagnose conditions or provide treatment instructions. Contact a healthcare professional about medical concerns.</p>';
+}
+function renderProfile(){
+ family=window.Android&&Android.familyMembers?safeJson(Android.familyMembers(),family):family;
+ prescriptionRows=window.Android&&Android.prescriptions?safeJson(Android.prescriptions(String(currentMemberId)),[]):[];
+ return '<h2 class="page-title">Profile & family</h2><p class="page-subtitle">Manage family profiles, prescription records and doctor reports.</p>'+
+ '<section class="panel"><div class="panel-head"><h2>Family members</h2><span class="tag">'+family.length+' profiles</span></div>'+
+ family.map(m=>'<div class="member-card"><div class="avatar">'+esc((m.name||'?').charAt(0).toUpperCase())+'</div><div class="grow"><strong>'+esc(m.name)+'</strong><span class="small muted">'+esc(m.relationship)+'</span></div>'+(Number(m.id)===currentMemberId?'<span class="tag">Selected</span>':'<button class="btn btn-secondary btn-small" data-member="'+m.id+'">Select</button>')+'</div>').join('')+
+ '<form id="familyForm" style="border-top:1px solid var(--line);padding-top:14px;margin-top:10px"><div class="form-grid"><div class="field"><label for="familyName">Name</label><input id="familyName" maxlength="80" required placeholder="Family member"></div><div class="field"><label for="familyRelation">Relationship</label><select id="familyRelation"><option>Self</option><option>Parent</option><option>Child</option><option>Spouse</option><option>Sibling</option><option>Other</option></select></div></div><div class="form-actions"><button class="btn btn-primary">Add family member</button></div></form></section>'+
+ '<section class="panel"><div class="panel-head"><h2>Prescription vault</h2><span class="tag">Private on this device</span></div>'+
+ '<form id="prescriptionForm"><div class="form-grid"><div class="field"><label for="doctorName">Doctor name</label><input id="doctorName" maxlength="120" placeholder="Doctor"></div><div class="field"><label for="clinicName">Hospital / clinic</label><input id="clinicName" maxlength="120" placeholder="Clinic name"></div><div class="field"><label for="prescriptionDate">Prescription date</label><input id="prescriptionDate" type="date" value="'+today()+'" required></div><div class="field"><label for="prescriptionImage">Prescription photo</label><input id="prescriptionImage" type="file" accept="image/*" required></div><div class="field full"><label for="prescriptionNotes">Notes (optional)</label><textarea id="prescriptionNotes" maxlength="1000" placeholder="Optional details"></textarea></div></div><div class="form-actions"><button class="btn btn-primary" type="submit">Save prescription</button></div></form>'+
+ (prescriptionRows.length?prescriptionRows.map(p=>'<div class="rx-card"><div class="rx-thumb">📄</div><div class="grow"><strong>'+esc(p.doctorName||'Prescription')+'</strong><p>'+fmtDate(p.prescriptionDate)+(p.clinicName?' · '+esc(p.clinicName):'')+'</p></div><button class="btn btn-secondary btn-small" data-rx-view="'+p.id+'">View</button><button class="btn btn-danger btn-small" data-rx-delete="'+p.id+'">Delete</button></div>').join(''):'<div class="empty">No prescriptions saved for this profile.</div>')+'</section>'+
+ '<section class="panel"><div class="panel-head"><h2>Doctor visit report</h2><span class="tag">PDF</span></div><p class="small muted">Create a shareable report containing dose history, adherence, health measurements and symptom notes for the selected date range.</p><div class="form-grid"><div class="field"><label for="reportFrom">From</label><input type="date" id="reportFrom" value="'+dateOffset(-30)+'"></div><div class="field"><label for="reportTo">To</label><input type="date" id="reportTo" value="'+today()+'"></div></div><div class="form-actions"><button id="shareReport" class="btn btn-primary">Generate and share PDF</button></div></section>'+
+ '<section class="panel"><div class="panel-head"><h2>Appearance</h2></div><div class="action-row"><button class="btn btn-outline" data-theme="light">☀ Light</button><button class="btn btn-outline" data-theme="dark">☾ Dark</button></div><p class="disclaimer">Health data and prescription images are stored in this app’s private local storage. MediMind does not send your medical records to an external server.</p></section>';
+}
+
+function renderNearby(){
+ return '<h2 class="page-title">Nearby care</h2><p class="page-subtitle">Find healthcare facilities around your current area.</p>'+
+ '<section class="panel"><div class="pill-icon" style="width:54px;height:54px;margin-bottom:12px">⌖</div><h2>Hospitals near you</h2><p class="small muted">Open a Google Maps search for hospitals around your current location.</p><button class="btn btn-primary" data-map-search="hospital">Open in Google Maps</button></section>'+
+ '<section class="panel"><div class="pill-icon" style="width:54px;height:54px;margin-bottom:12px">✚</div><h2>Clinics near you</h2><p class="small muted">Search for nearby clinics and outpatient healthcare services.</p><button class="btn btn-secondary" data-map-search="clinic">Open in Google Maps</button></section>'+
+ '<section class="panel"><div class="pill-icon" style="width:54px;height:54px;margin-bottom:12px">♡</div><h2>Urgent care</h2><p class="small muted">Open a map search for urgent-care hospitals near you.</p><button class="btn btn-secondary" data-map-search="urgent">Open in Google Maps</button></section>'+
+ '<p class="disclaimer">Google Maps opens outside MediMind. Search results, directions, availability and location permissions are handled by Google Maps. In an emergency, contact your local emergency service.</p>';
+}
+
+function renderPage(){
+ headerMember();
+ const page=$('page');
+ if(activeTab==='home')page.innerHTML=renderHome();
+ if(activeTab==='medicines')page.innerHTML=renderMedicines();
+ if(activeTab==='history')page.innerHTML=renderHistory();
+ if(activeTab==='health')page.innerHTML=renderHealth();
+ if(activeTab==='profile')page.innerHTML=renderProfile();
+ if(activeTab==='nearby')page.innerHTML=renderNearby();
+ page.innerHTML=localizeHtml(page.innerHTML);
+}
+function updateHealthFormFields(){
+ const type=$('healthType')?.value||'BP';
+ if(!$('value1Label'))return;
+ $('value1Label').textContent=type==='BP'?'Systolic (mmHg)':type==='SUGAR'?'Blood sugar':'Weight';
+ $('value2Field').classList.toggle('hidden',type!=='BP');
+ $('value2Field').querySelector('input').required=type==='BP';
+ $('contextField').classList.toggle('hidden',type!=='SUGAR');
+ $('healthUnit').value=type==='BP'?'mmHg':type==='WEIGHT'?'kg':'mg/dL';
+ $('unitField').classList.toggle('hidden',type==='BP'||type==='WEIGHT');
+}
+function handleMedicineSubmit(e){
+ e.preventDefault();
+ const name=$('medicineName').value.trim(),dose=$('medicineDose').value.trim(),time=$('medicineTime').value;
+ if(!name||!dose||!/^\d{2}:\d{2}$/.test(time)){toast('Enter a medicine name, dose and valid time');return}
+ medicines.push({id:Date.now(),name,dose,time,memberId:currentMemberId,status:'PENDING',taken:false});
+ save();toast('Medicine saved');renderPage();
+}
+function handleHealthSubmit(e){
+ e.preventDefault();
+ if(!window.Android||!Android.addHealthEntry){toast('Health storage is available in the Android app');return}
+ const type=$('healthType').value;
+ const date=new Date($('healthDate').value);
+ if(Number.isNaN(date.getTime())){toast('Choose a valid date and time');return}
+ const ok=Android.addHealthEntry(type,$('healthValue1').value,$('healthValue2').value,$('healthUnit').value,$('healthContext').value,$('healthNotes').value,String(date.getTime()),String(currentMemberId));
+ if(!ok){toast('Check the measurement values and try again');return}
+ toast('Measurement saved');renderPage();
+}
+function handleSymptomSubmit(e){
+ e.preventDefault();
+ if(!window.Android||!Android.addSymptom){toast('Symptom storage is available in the Android app');return}
+ const date=new Date($('symptomDate').value);
+ if(Number.isNaN(date.getTime())){toast('Choose a valid date and time');return}
+ const ok=Android.addSymptom($('symptomText').value,$('symptomNotes').value,String(date.getTime()),String(currentMemberId));
+ if(!ok){toast('Enter a symptom note');return}
+ toast('Symptom note saved');renderPage();
+}
+async function handlePrescriptionSubmit(e){
+ e.preventDefault();
+ const file=$('prescriptionImage').files[0];
+ if(!file){toast('Choose a prescription photo');return}
+ if(file.size>12*1024*1024){toast('Choose an image smaller than 12 MB');return}
+ if(!file.type.startsWith('image/')){toast('Choose an image file');return}
+ const reader=new FileReader();
+ reader.onload=()=>{
+  try{
+   const saved=Android.savePrescriptionImage(String(reader.result),$('doctorName').value,$('clinicName').value,$('prescriptionDate').value,$('prescriptionNotes').value,String(currentMemberId));
+   if(!saved){toast('Could not save this image');return}
+   toast('Prescription saved privately on this device');renderPage();
+  }catch(err){toast('Could not save prescription')}
+ };
+ reader.onerror=()=>toast('Could not read the selected image');
+ reader.readAsDataURL(file);
+}
+function viewPrescription(id){
+ try{const uri=Android.prescriptionImage(String(id));if(!uri){toast('Image is not available');return}$('previewImage').src=uri;$('imageModal').classList.add('show')}catch(e){toast('Could not open prescription')}
+}
+function shareReport(){
+ const from=$('reportFrom').value,to=$('reportTo').value;
+ if(!from||!to||from>to){toast('Choose a valid report date range');return}
+ try{const ok=Android.shareDoctorReport(from,to,String(currentMemberId));if(!ok)toast('Could not generate report. Check the date range.')}catch(e){toast('PDF report is not available')}
+}
+document.addEventListener('click',e=>{
+ const tab=e.target.closest('[data-tab]');if(tab){switchTab(tab.dataset.tab);return}
+ const mapSearch=e.target.closest('[data-map-search]');if(mapSearch){
+  try{const opened=window.Android&&Android.openHospitalSearch?Android.openHospitalSearch(mapSearch.dataset.mapSearch):false;if(!opened)toast('Could not open Google Maps on this device')}catch(err){toast('Could not open Google Maps')}
+  return;
+ }
+ const go=e.target.closest('[data-go]');if(go){switchTab(go.dataset.go);return}
+ const dose=e.target.closest('[data-dose]');if(dose){markDose(dose.dataset.dose,dose.dataset.date,dose.dataset.time,dose.dataset.status);return}
+ const remove=e.target.closest('[data-remove]');if(remove){const id=Number(remove.dataset.remove);if(confirm('Remove this medicine from future reminders? Past history will be kept.')){medicines=medicines.filter(m=>Number(m.id)!==id);save();toast('Medicine removed from schedule');renderPage()}return}
+ const member=e.target.closest('[data-member]');if(member){currentMemberId=Number(member.dataset.member);localStorage.setItem('medimind-member',String(currentMemberId));renderPage();return}
+ const themeBtn=e.target.closest('[data-theme]');if(themeBtn){theme=themeBtn.dataset.theme;applyTheme();toast('Theme updated');return}
+ const view=e.target.closest('[data-rx-view]');if(view){viewPrescription(view.dataset.rxView);return}
+ const del=e.target.closest('[data-rx-delete]');if(del){if(confirm('Delete this prescription and its saved image?')){const ok=Android.deletePrescription(String(del.dataset.rxDelete));if(ok){toast('Prescription deleted');renderPage()}else toast('Could not delete prescription')}return}
+ if(e.target.id==='applyHistory'){const from=$('historyFrom').value,to=$('historyTo').value;if(!from||!to||from>to){toast('Choose a valid date range');return}renderPage();return}
+ if(e.target.id==='shareReport'){shareReport();return}
+});
+document.addEventListener('submit',e=>{
+ if(e.target.id==='medicineForm')handleMedicineSubmit(e);
+ if(e.target.id==='healthForm')handleHealthSubmit(e);
+ if(e.target.id==='symptomForm')handleSymptomSubmit(e);
+ if(e.target.id==='familyForm'){
+  e.preventDefault();const name=$('familyName').value.trim(),rel=$('familyRelation').value;
+  try{const added=safeJson(Android.addFamilyMember(name,rel),null);if(!added){toast('Enter a family member name');return}family.push(added);currentMemberId=Number(added.id);localStorage.setItem('medimind-member',String(currentMemberId));toast('Family member added');renderPage()}catch(err){toast('Could not add family member')}
+ }
+ if(e.target.id==='prescriptionForm')handlePrescriptionSubmit(e);
+});
+document.addEventListener('change',e=>{
+ if(e.target.id==='memberSelect'){currentMemberId=Number(e.target.value);localStorage.setItem('medimind-member',String(currentMemberId));renderPage()}
+ if(e.target.id==='healthType')updateHealthFormFields();
+});
+$('themeToggle').addEventListener('click',()=>{theme=theme==='dark'?'light':'dark';applyTheme()});
+$('langToggle').addEventListener('click',()=>{lang=lang==='en'?'hi':'en';applyLanguage();renderPage()});
+$('closeImage').addEventListener('click',()=>$('imageModal').classList.remove('show'));
+$('imageModal').addEventListener('click',e=>{if(e.target.id==='imageModal')$('imageModal').classList.remove('show')});
+window.refreshFromNative=function(){
+ try{if(window.Android&&Android.bootstrap){const state=safeJson(Android.bootstrap(JSON.stringify(medicines)),null);if(state){medicines=state.medicines||medicines;family=state.members||family;renderPage()}}}catch(e){}
 };
-$("add").onclick=function(){$("sheet").classList.add("on");$("n").focus()};
-$("cancel").onclick=function(){$("sheet").classList.remove("on")};
-$("f").onsubmit=function(e){e.preventDefault();
-  meds.push({id:Date.now(),name:$("n").value,dose:$("d").value,time:$("t").value,taken:false});
-  $("n").value="";$("d").value="";save();render();$("sheet").classList.remove("on")};
-var cur=null;
-function show(m){cur=m;$("bd").textContent=m.name+" · "+m.dose;$("banner").classList.add("on")}
-$("test").onclick=function(){try{if(window.Android&&Android.test){var q=meds.filter(function(m){return!m.taken})[0]||meds[0];if(q){Android.test(""+q.id,q.name,q.dose,q.time);return}}}catch(e){}var p=meds.filter(function(m){return!m.taken})[0];if(p)show(p);else show({name:"Nothing left today",dose:"All done 🎉"})};
-$("bTake").onclick=function(){if(cur&&cur.id){meds.forEach(function(m){if(m.id===cur.id)m.taken=true});save();render()}$("banner").classList.remove("on")};
-$("bSnz").onclick=function(){$("banner").classList.remove("on")};
-setInterval(function(){
-  var d=new Date(),hm=("0"+d.getHours()).slice(-2)+":"+("0"+d.getMinutes()).slice(-2);
-  meds.forEach(function(m){if(!m.taken&&m.time===hm&&m.alerted!==hm){m.alerted=hm;show(m)}});
-},15000);
-$("date").textContent=new Date().toLocaleDateString(undefined,{weekday:"long",day:"numeric",month:"long"});
-render();save();
-</script></body></html>
+renderPage();
+})();
+</script>
+</body>
+</html>

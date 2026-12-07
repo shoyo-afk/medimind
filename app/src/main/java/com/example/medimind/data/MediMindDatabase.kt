@@ -1,0 +1,212 @@
+package com.example.medimind.data
+
+import android.content.Context
+import androidx.room.Dao
+import androidx.room.Database
+import androidx.room.Entity
+import androidx.room.ForeignKey
+import androidx.room.Index
+import androidx.room.Insert
+import androidx.room.OnConflictStrategy
+import androidx.room.PrimaryKey
+import androidx.room.Query
+import androidx.room.Room
+import androidx.room.RoomDatabase
+import androidx.room.Update
+
+@Entity(tableName = "family_members")
+data class FamilyMemberEntity(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val name: String,
+    val relationship: String = "Self",
+    val createdAt: Long = System.currentTimeMillis()
+)
+
+@Entity(tableName = "medicines")
+data class MedicineEntity(
+    @PrimaryKey val id: Long,
+    val name: String,
+    val dose: String,
+    val time: String,
+    val memberId: Long = 1,
+    val active: Boolean = true,
+    val createdAt: Long = System.currentTimeMillis()
+)
+
+@Entity(
+    tableName = "dose_history",
+    primaryKeys = ["medicineId", "scheduledDate", "scheduledTime"],
+    foreignKeys = [ForeignKey(
+        entity = MedicineEntity::class,
+        parentColumns = ["id"],
+        childColumns = ["medicineId"],
+        onDelete = ForeignKey.CASCADE
+    )],
+    indices = [Index("scheduledDate"), Index("medicineId")]
+)
+data class DoseHistoryEntity(
+    val medicineId: Long,
+    val scheduledDate: String,
+    val scheduledTime: String,
+    val status: String = "PENDING",
+    val actualTakenAt: Long? = null,
+    val notes: String? = null
+)
+
+@Entity(tableName = "prescriptions", indices = [Index("memberId"), Index("prescriptionDate")])
+data class PrescriptionEntity(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val memberId: Long = 1,
+    val imagePath: String,
+    val doctorName: String = "",
+    val clinicName: String = "",
+    val prescriptionDate: String,
+    val notes: String = "",
+    val createdAt: Long = System.currentTimeMillis()
+)
+
+@Entity(tableName = "health_entries", indices = [Index("memberId"), Index("recordedAt"), Index("type")])
+data class HealthEntryEntity(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val memberId: Long = 1,
+    val type: String,
+    val value1: Double,
+    val value2: Double? = null,
+    val unit: String,
+    val context: String = "",
+    val notes: String = "",
+    val recordedAt: Long = System.currentTimeMillis()
+)
+
+@Entity(tableName = "symptom_entries", indices = [Index("memberId"), Index("recordedAt")])
+data class SymptomEntryEntity(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val memberId: Long = 1,
+    val symptoms: String,
+    val notes: String = "",
+    val recordedAt: Long = System.currentTimeMillis()
+)
+
+@Dao
+interface FamilyMemberDao {
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insert(member: FamilyMemberEntity): Long
+
+    @Query("SELECT * FROM family_members ORDER BY id")
+    suspend fun all(): List<FamilyMemberEntity>
+
+    @Query("SELECT * FROM family_members WHERE id = :id LIMIT 1")
+    suspend fun byId(id: Long): FamilyMemberEntity?
+}
+
+@Dao
+interface MedicineDao {
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsert(medicine: MedicineEntity)
+
+    @Query("SELECT * FROM medicines WHERE active = 1 ORDER BY time, name")
+    suspend fun active(): List<MedicineEntity>
+
+    @Query("SELECT * FROM medicines ORDER BY time, name")
+    suspend fun all(): List<MedicineEntity>
+
+    @Query("DELETE FROM medicines WHERE id = :id")
+    suspend fun delete(id: Long)
+}
+
+@Dao
+interface DoseHistoryDao {
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsert(dose: DoseHistoryEntity)
+
+    @Query("SELECT * FROM dose_history WHERE scheduledDate = :date ORDER BY scheduledTime")
+    suspend fun forDate(date: String): List<DoseHistoryEntity>
+
+    @Query("SELECT * FROM dose_history WHERE scheduledDate BETWEEN :fromDate AND :toDate ORDER BY scheduledDate DESC, scheduledTime")
+    suspend fun between(fromDate: String, toDate: String): List<DoseHistoryEntity>
+
+    @Query("SELECT * FROM dose_history WHERE medicineId = :medicineId AND scheduledDate = :date AND scheduledTime = :time LIMIT 1")
+    suspend fun find(medicineId: Long, date: String, time: String): DoseHistoryEntity?
+
+    @Query("UPDATE dose_history SET status = 'MISSED' WHERE scheduledDate < :today AND status = 'PENDING'")
+    suspend fun markPastPendingMissed(today: String)
+}
+
+@Dao
+interface PrescriptionDao {
+    @Insert
+    suspend fun insert(prescription: PrescriptionEntity): Long
+
+    @Update
+    suspend fun update(prescription: PrescriptionEntity)
+
+    @Query("SELECT * FROM prescriptions WHERE (:memberId = 0 OR memberId = :memberId) ORDER BY prescriptionDate DESC, createdAt DESC")
+    suspend fun all(memberId: Long): List<PrescriptionEntity>
+
+    @Query("SELECT * FROM prescriptions WHERE id = :id LIMIT 1")
+    suspend fun byId(id: Long): PrescriptionEntity?
+
+    @Query("DELETE FROM prescriptions WHERE id = :id")
+    suspend fun delete(id: Long)
+}
+
+@Dao
+interface HealthEntryDao {
+    @Insert
+    suspend fun insert(entry: HealthEntryEntity): Long
+
+    @Query("SELECT * FROM health_entries WHERE (:memberId = 0 OR memberId = :memberId) ORDER BY recordedAt DESC")
+    suspend fun all(memberId: Long): List<HealthEntryEntity>
+
+    @Query("SELECT * FROM health_entries WHERE recordedAt BETWEEN :fromMillis AND :toMillis ORDER BY recordedAt")
+    suspend fun between(fromMillis: Long, toMillis: Long): List<HealthEntryEntity>
+
+    @Query("DELETE FROM health_entries WHERE id = :id")
+    suspend fun delete(id: Long)
+}
+
+@Dao
+interface SymptomEntryDao {
+    @Insert
+    suspend fun insert(entry: SymptomEntryEntity): Long
+
+    @Query("SELECT * FROM symptom_entries WHERE (:memberId = 0 OR memberId = :memberId) ORDER BY recordedAt DESC")
+    suspend fun all(memberId: Long): List<SymptomEntryEntity>
+
+    @Query("SELECT * FROM symptom_entries WHERE recordedAt BETWEEN :fromMillis AND :toMillis ORDER BY recordedAt")
+    suspend fun between(fromMillis: Long, toMillis: Long): List<SymptomEntryEntity>
+}
+
+@Database(
+    entities = [
+        FamilyMemberEntity::class,
+        MedicineEntity::class,
+        DoseHistoryEntity::class,
+        PrescriptionEntity::class,
+        HealthEntryEntity::class,
+        SymptomEntryEntity::class
+    ],
+    version = 1,
+    exportSchema = true
+)
+abstract class MediMindDatabase : RoomDatabase() {
+    abstract fun familyMembers(): FamilyMemberDao
+    abstract fun medicines(): MedicineDao
+    abstract fun doses(): DoseHistoryDao
+    abstract fun prescriptions(): PrescriptionDao
+    abstract fun healthEntries(): HealthEntryDao
+    abstract fun symptoms(): SymptomEntryDao
+
+    companion object {
+        @Volatile private var INSTANCE: MediMindDatabase? = null
+
+        fun get(context: Context): MediMindDatabase =
+            INSTANCE ?: synchronized(this) {
+                INSTANCE ?: Room.databaseBuilder(
+                    context.applicationContext,
+                    MediMindDatabase::class.java,
+                    "medimind.db"
+                ).build().also { INSTANCE = it }
+            }
+    }
+}
