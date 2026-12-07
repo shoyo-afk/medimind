@@ -1,5 +1,6 @@
 package com.example.medimind
 
+import android.app.NotificationManager
 import android.content.Context
 import android.content.Intent
 import android.util.Base64
@@ -47,16 +48,6 @@ class Bridge(context: Context) {
                 val dose = item.optString("dose", "")
                 val time = item.optString("time", "09:00")
                 db.medicines().upsert(MedicineEntity(id, name, dose, time, defaultMember))
-                val oldTaken = item.optBoolean("taken", false)
-                db.doses().upsert(
-                    DoseHistoryEntity(
-                        medicineId = id,
-                        scheduledDate = DateTimes.today(),
-                        scheduledTime = time,
-                        status = if (oldTaken) "TAKEN" else "PENDING",
-                        actualTakenAt = if (oldTaken) System.currentTimeMillis() else null
-                    )
-                )
             }
         } else {
             // Import medicines created in the old UI after Room became available,
@@ -157,6 +148,10 @@ class Bridge(context: Context) {
                     actualTakenAt = if (normalized == "TAKEN") System.currentTimeMillis() else null
                 )
             )
+            if (date == DateTimes.today() && normalized in setOf("TAKEN", "MISSED", "SKIPPED")) {
+                val notifications = ctx.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+                notifications.cancel((id % 1000000000L).toInt())
+            }
             true
         }
 
