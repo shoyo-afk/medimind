@@ -381,9 +381,9 @@ class Bridge(context: Context) {
 
 
     @JavascriptInterface
-    fun shareDoctorReport(fromDate: String, toDate: String): Boolean = runBlocking(Dispatchers.IO) {
+    fun shareDoctorReport(fromDate: String, toDate: String, memberId: String): Boolean = runBlocking(Dispatchers.IO) {
         try {
-            val file = ReportExporter.create(ctx, db, fromDate, toDate)
+            val file = ReportExporter.create(ctx, db, fromDate, toDate, memberId.toLongOrNull() ?: 1L)
             val uri = FileProvider.getUriForFile(ctx, "${ctx.packageName}.files", file)
             val send = Intent(Intent.ACTION_SEND).apply {
                 type = "application/pdf"
