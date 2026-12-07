@@ -13,7 +13,8 @@ object ReportExporter {
         context: Context,
         database: MediMindDatabase,
         fromDate: String,
-        toDate: String
+        toDate: String,
+        memberId: Long
     ): File {
         require(fromDate.matches(Regex("\\d{4}-\\d{2}-\\d{2}")) &&
             toDate.matches(Regex("\\d{4}-\\d{2}-\\d{2}")) && fromDate <= toDate) {
@@ -22,10 +23,10 @@ object ReportExporter {
 
         val fromMillis = DateTimes.parseDateMillis(fromDate)
         val toMillis = DateTimes.parseDateMillis(toDate, endOfDay = true)
-        val medicines = database.medicines().all().associateBy { it.id }
-        val doses = database.doses().between(fromDate, toDate)
-        val health = database.healthEntries().between(fromMillis, toMillis)
-        val symptoms = database.symptoms().between(fromMillis, toMillis)
+        val medicines = database.medicines().all().filter { it.memberId == memberId }.associateBy { it.id }
+        val doses = database.doses().between(fromDate, toDate).filter { medicines.containsKey(it.medicineId) }
+        val health = database.healthEntries().all(memberId).filter { it.recordedAt in fromMillis..toMillis }
+        val symptoms = database.symptoms().all(memberId).filter { it.recordedAt in fromMillis..toMillis }
 
         val taken = doses.count { it.status == "TAKEN" }
         val completed = doses.count { it.status != "PENDING" }
