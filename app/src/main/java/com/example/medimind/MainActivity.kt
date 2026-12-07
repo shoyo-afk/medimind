@@ -96,6 +96,13 @@ class MainActivity : Activity() {
         if (::web.isInitialized && web.canGoBack()) web.goBack() else super.onBackPressed()
     }
 
+    override fun onResume() {
+        super.onResume()
+        if (::web.isInitialized) {
+            web.post { web.evaluateJavascript("if (window.refreshFromNative) window.refreshFromNative();", null) }
+        }
+    }
+
     override fun onDestroy() {
         if (::web.isInitialized) web.destroy()
         super.onDestroy()
