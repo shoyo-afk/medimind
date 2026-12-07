@@ -32,7 +32,7 @@ class AlarmReceiver : BroadcastReceiver() {
             val status = runBlocking(Dispatchers.IO) {
                 MediMindDatabase.get(ctx).doses().find(id, DateTimes.today(), time)?.status
             }
-            if (status == "TAKEN" || status == "SKIPPED") {
+            if (status == "TAKEN" || status == "SKIPPED" || status == "MISSED") {
                 Scheduler.scheduleOne(ctx, id, name, dose, time, tomorrow = true)
                 return
             }
