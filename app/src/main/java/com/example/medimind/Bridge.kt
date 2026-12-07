@@ -1,8 +1,10 @@
 package com.example.medimind
 
 import android.content.Context
+import android.content.Intent
 import android.util.Base64
 import android.webkit.JavascriptInterface
+import androidx.core.content.FileProvider
 import com.example.medimind.data.DateTimes
 import com.example.medimind.data.DoseHistoryEntity
 import com.example.medimind.data.FamilyMemberEntity
@@ -373,6 +375,27 @@ class Bridge(context: Context) {
         if (item.imagePath.isNotBlank()) File(item.imagePath).delete()
         db.prescriptions().delete(item.id)
         true
+    }
+
+
+    @JavascriptInterface
+    fun shareDoctorReport(fromDate: String, toDate: String): Boolean = runBlocking(Dispatchers.IO) {
+        try {
+            val file = ReportExporter.create(ctx, db, fromDate, toDate)
+            val uri = FileProvider.getUriForFile(ctx, "${ctx.packageName}.files", file)
+            val send = Intent(Intent.ACTION_SEND).apply {
+                type = "application/pdf"
+                putExtra(Intent.EXTRA_STREAM, uri)
+                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            }
+            val chooser = Intent.createChooser(send, "Share MediMind doctor report").apply {
+                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            }
+            withContext(Dispatchers.Main) { ctx.startActivity(chooser) }
+            true
+        } catch (_: Exception) {
+            false
+        }
     }
 
     private suspend fun ensureDoseRows() {
