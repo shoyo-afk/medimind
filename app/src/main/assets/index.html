@@ -286,9 +286,14 @@ function renderHistory(){
  const missed=finalized.filter(r=>r.status==='MISSED').length;
  const skipped=finalized.filter(r=>r.status==='SKIPPED').length;
  const adherence=finalized.length?Math.round(taken/finalized.length*100):0;
+ const weeklyRows=readDoseRows(dateOffset(-6),today()).filter(r=>Number(r.memberId||1)===currentMemberId&&r.status!=='PENDING');
+ const monthlyRows=readDoseRows(dateOffset(-29),today()).filter(r=>Number(r.memberId||1)===currentMemberId&&r.status!=='PENDING');
+ const weeklyRate=weeklyRows.length?Math.round(weeklyRows.filter(r=>r.status==='TAKEN').length/weeklyRows.length*100):0;
+ const monthlyRate=monthlyRows.length?Math.round(monthlyRows.filter(r=>r.status==='TAKEN').length/monthlyRows.length*100):0;
  return '<h2 class="page-title">Medicine history</h2><p class="page-subtitle">Review every recorded dose and adherence for '+esc(currentMember().name)+'.</p>'+
  '<section class="panel"><div class="panel-head"><h2>Date range</h2><span class="tag">Local records</span></div><div class="form-grid"><div class="field"><label for="historyFrom">From</label><input type="date" id="historyFrom" value="'+esc(from)+'"></div><div class="field"><label for="historyTo">To</label><input type="date" id="historyTo" value="'+esc(to)+'"></div></div><div class="form-actions"><button class="btn btn-primary" id="applyHistory">Apply range</button></div></section>'+
- '<div class="stat-grid" style="margin-bottom:14px"><div class="stat"><span>Adherence</span><strong>'+adherence+'%</strong><span>taken / recorded</span></div><div class="stat"><span>Missed</span><strong>'+missed+'</strong><span>doses</span></div><div class="stat"><span>Skipped</span><strong>'+skipped+'</strong><span>doses</span></div></div>'+
+ '<div class="stat-grid" style="margin-bottom:9px"><div class="stat"><span>Weekly</span><strong>'+weeklyRate+'%</strong><span>last 7 days</span></div><div class="stat"><span>Monthly</span><strong>'+monthlyRate+'%</strong><span>last 30 days</span></div><div class="stat"><span>Selected range</span><strong>'+adherence+'%</strong><span>taken / recorded</span></div></div>'+
+ '<div class="stat-grid" style="margin-bottom:14px"><div class="stat"><span>Missed</span><strong>'+missed+'</strong><span>doses</span></div><div class="stat"><span>Skipped</span><strong>'+skipped+'</strong><span>doses</span></div><div class="stat"><span>Recorded</span><strong>'+finalized.length+'</strong><span>finalized doses</span></div></div>'+
  '<section class="panel"><div class="panel-head"><h2>Last 7 days</h2><span class="tag">Taken rate</span></div>'+renderChart(readDoseRows(dateOffset(-6),today()))+'</section>'+
  '<section class="panel"><div class="panel-head"><h2>Dose records</h2><span class="tag">'+historyRows.length+' records</span></div>'+
  (historyRows.length?historyRows.slice().sort((a,b)=>(b.date+b.time).localeCompare(a.date+a.time)).map(r=>'<div class="history-item"><div><strong>'+esc(r.medicineName)+'</strong><p>'+fmtDate(r.date)+' · '+fmtTime(r.time)+' · '+esc(r.dose||'')+'</p></div>'+statusBadge(r.status)+'<div style="grid-column:1/-1">'+doseButtons(r.medicineId,r.date,r.time,r.status)+'</div></div>').join(''):'<div class="empty">No dose records in this date range.</div>')+'</section>'+
@@ -403,7 +408,7 @@ function viewPrescription(id){
 function shareReport(){
  const from=$('reportFrom').value,to=$('reportTo').value;
  if(!from||!to||from>to){toast('Choose a valid report date range');return}
- try{const ok=Android.shareDoctorReport(from,to);if(!ok)toast('Could not generate report. Check the date range.')}catch(e){toast('PDF report is not available')}
+ try{const ok=Android.shareDoctorReport(from,to,String(currentMemberId));if(!ok)toast('Could not generate report. Check the date range.')}catch(e){toast('PDF report is not available')}
 }
 document.addEventListener('click',e=>{
  const tab=e.target.closest('[data-tab]');if(tab){switchTab(tab.dataset.tab);return}
