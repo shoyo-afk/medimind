@@ -7,13 +7,18 @@ import android.content.Intent
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
+import android.provider.MediaStore
 import android.webkit.ValueCallback
 import android.webkit.WebChromeClient
 import android.webkit.WebView
 import android.webkit.WebViewClient
+import androidx.core.content.FileProvider
+import java.io.File
 
 class MainActivity : Activity() {
     private var uploadCallback: ValueCallback<Array<Uri>>? = null
+    private var pendingCameraUri: Uri? = null
+    private var pendingCameraFile: File? = null
     private val fileRequestCode = 4102
     private lateinit var web: WebView
 
@@ -35,15 +40,30 @@ class MainActivity : Activity() {
             ): Boolean {
                 uploadCallback?.onReceiveValue(null)
                 uploadCallback = filePathCallback
-                val intent = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
-                    addCategory(Intent.CATEGORY_OPENABLE)
-                    type = "image/*"
-                }
                 return try {
-                    startActivityForResult(intent, fileRequestCode)
+                    val pickIntent = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
+                        addCategory(Intent.CATEGORY_OPENABLE)
+                        type = "image/*"
+                    }
+                    val captureFile = File(cacheDir, "prescription_capture_${System.currentTimeMillis()}.jpg")
+                    val captureUri = FileProvider.getUriForFile(this@MainActivity, "$packageName.files", captureFile)
+                    pendingCameraFile = captureFile
+                    pendingCameraUri = captureUri
+                    val cameraIntent = Intent(MediaStore.ACTION_IMAGE_CAPTURE).apply {
+                        putExtra(MediaStore.EXTRA_OUTPUT, captureUri)
+                        addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION)
+                    }
+                    val chooser = Intent.createChooser(pickIntent, "Add prescription photo").apply {
+                        putExtra(Intent.EXTRA_INITIAL_INTENTS, arrayOf(cameraIntent))
+                        addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION)
+                    }
+                    startActivityForResult(chooser, fileRequestCode)
                     true
                 } catch (_: Exception) {
                     uploadCallback = null
+                    pendingCameraUri = null
+                    pendingCameraFile?.delete()
+                    pendingCameraFile = null
                     false
                 }
             }
@@ -62,9 +82,12 @@ class MainActivity : Activity() {
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
         super.onActivityResult(requestCode, resultCode, data)
         if (requestCode == fileRequestCode) {
-            val result = if (resultCode == RESULT_OK && data?.data != null) arrayOf(data.data!!) else null
-            uploadCallback?.onReceiveValue(result)
+            val selected = data?.data ?: pendingCameraUri?.takeIf { pendingCameraFile?.exists() == true && (pendingCameraFile?.length() ?: 0L) > 0L }
+            uploadCallback?.onReceiveValue(if (resultCode == RESULT_OK && selected != null) arrayOf(selected) else null)
             uploadCallback = null
+            if (selected == null) pendingCameraFile?.delete()
+            pendingCameraUri = null
+            pendingCameraFile = null
         }
     }
 
