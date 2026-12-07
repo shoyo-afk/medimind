@@ -3,6 +3,7 @@ package com.example.medimind
 import android.app.NotificationManager
 import android.content.Context
 import android.content.Intent
+import android.net.Uri
 import android.util.Base64
 import android.webkit.JavascriptInterface
 import androidx.core.content.FileProvider
@@ -29,6 +30,26 @@ import java.io.FileOutputStream
 class Bridge(context: Context) {
     private val ctx = context.applicationContext
     private val db = MediMindDatabase.get(ctx)
+
+    @JavascriptInterface
+    fun openHospitalSearch(category: String): Boolean {
+        val query = when (category.lowercase()) {
+            "hospital" -> "hospitals near me"
+            "clinic" -> "clinics near me"
+            "urgent" -> "urgent care hospitals near me"
+            else -> return false
+        }
+        return try {
+            val url = Uri.parse(
+                "https://www.google.com/maps/search/?api=1&query=" + Uri.encode(query)
+            )
+            val intent = Intent(Intent.ACTION_VIEW, url).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            ctx.startActivity(intent)
+            true
+        } catch (_: Exception) {
+            false
+        }
+    }
 
     @JavascriptInterface
     fun bootstrap(legacyJson: String): String = runBlocking(Dispatchers.IO) {
