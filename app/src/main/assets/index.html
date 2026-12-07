@@ -1,0 +1,91 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>MediMind – Medicine Reminder</title>
+<style>
+:root{--bg:#f4f7f6;--card:#fff;--tx:#14231f;--mut:#6b7c77;--pri:#0f9d83;--on:#fff;--soft:#e0f5f0;--bad:#d64545;--bd:#e3eae8;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media(prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#0f1715;--card:#18231f;--tx:#e8f2ef;--mut:#8fa29c;--pri:#2cc4a6;--on:#06201a;--soft:#173a33;--bad:#ff7a7a;--bd:#263631}}
+:root[data-theme="dark"]{--bg:#0f1715;--card:#18231f;--tx:#e8f2ef;--mut:#8fa29c;--pri:#2cc4a6;--on:#06201a;--soft:#173a33;--bad:#ff7a7a;--bd:#263631}
+*{box-sizing:border-box}html,body{margin:0}
+body{background:var(--bg);color:var(--tx);font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+.app{max-width:440px;margin:0 auto;min-height:100vh;padding:20px 16px 96px}
+h1{font-size:22px;margin:4px 0 2px}.sub{color:var(--mut);font-size:14px;margin:0 0 16px}
+.card{background:var(--card);border:1px solid var(--bd);border-radius:16px;padding:14px;margin-bottom:12px}
+.prog{height:10px;background:var(--soft);border-radius:9px;overflow:hidden;margin-top:10px}
+.prog i{display:block;height:100%;background:var(--pri);width:0;transition:width .3s}
+.row{display:flex;align-items:center;gap:12px}
+.time{font-weight:700;font-size:15px;min-width:64px}
+.info{flex:1}.info b{display:block}.info span{color:var(--mut);font-size:13px}
+.done .info b{text-decoration:line-through;color:var(--mut)}
+button{font:inherit;cursor:pointer;border:0;border-radius:12px;padding:10px 14px}
+.chk{width:40px;height:40px;border-radius:50%;background:var(--soft);color:var(--pri);font-size:20px;padding:0}
+.done .chk{background:var(--pri);color:var(--on)}
+.del{background:none;color:var(--bad);padding:6px;font-size:13px}
+.pri{background:var(--pri);color:var(--on);font-weight:600}
+.ghost{background:var(--soft);color:var(--pri);font-weight:600}
+.fab{position:fixed;right:max(16px,calc(50% - 204px));bottom:calc(20px + env(safe-area-inset-bottom,0px));width:56px;height:56px;border-radius:50%;font-size:28px;padding:0;box-shadow:0 4px 14px rgba(0,0,0,.25)}
+.empty{text-align:center;color:var(--mut);padding:24px 0}
+.sheet{display:none;position:fixed;inset:0;background:rgba(0,0,0,.45);align-items:flex-end;justify-content:center;z-index:5}
+.sheet.on{display:flex}
+.sheet form{background:var(--card);width:100%;max-width:440px;border-radius:20px 20px 0 0;padding:20px 16px calc(20px + env(safe-area-inset-bottom,0px))}
+label{display:block;font-size:13px;color:var(--mut);margin:10px 0 4px}
+input{width:100%;font:inherit;padding:11px;border-radius:10px;border:1px solid var(--bd);background:var(--bg);color:var(--tx)}
+.banner{position:fixed;left:12px;right:12px;top:calc(12px + env(safe-area-inset-top,0px));max-width:416px;margin:0 auto;background:var(--pri);color:var(--on);border-radius:16px;padding:14px;z-index:9;display:none;box-shadow:0 6px 20px rgba(0,0,0,.3)}
+.banner.on{display:block}.banner .acts{display:flex;gap:8px;margin-top:10px}
+.banner button{background:var(--on);color:var(--pri);font-weight:700;flex:1}
+</style></head><body>
+<div class="banner" id="banner"><b id="bt">💊 Time for your medicine</b><div id="bd"></div>
+<div class="acts"><button id="bTake">Taken</button><button id="bSnz">Snooze 10 min</button></div></div>
+<div class="app">
+<h1>MediMind</h1><p class="sub" id="date"></p>
+<div class="card"><div class="row"><b id="sum">0 of 0 taken</b></div><div class="prog"><i id="bar"></i></div></div>
+<div id="list"></div>
+<button class="ghost" id="test" style="width:100%">🔔 Preview a reminder</button>
+</div>
+<button class="pri fab" id="add" aria-label="Add medicine">+</button>
+<div class="sheet" id="sheet"><form id="f">
+<b style="font-size:18px">Add medicine</b>
+<label>Name</label><input id="n" placeholder="e.g. Vitamin D" required>
+<label>Dose</label><input id="d" placeholder="e.g. 1 tablet" required>
+<label>Time</label><input id="t" type="time" value="09:00" required>
+<div class="row" style="margin-top:16px"><button type="button" class="ghost" id="cancel" style="flex:1">Cancel</button><button class="pri" style="flex:1">Save</button></div>
+</form></div>
+<script>
+var KEY="medimind-v1",meds=[];
+try{meds=JSON.parse(localStorage.getItem(KEY)||"[]")}catch(e){}
+if(!meds.length)meds=[{id:1,name:"Vitamin D",dose:"1 tablet",time:"08:00",taken:false},{id:2,name:"Metformin",dose:"500 mg",time:"13:30",taken:false},{id:3,name:"Omega-3",dose:"2 capsules",time:"21:00",taken:false}];
+function save(){try{localStorage.setItem(KEY,JSON.stringify(meds))}catch(e){}try{if(window.Android)Android.sync(JSON.stringify(meds))}catch(e){}}
+function $(i){return document.getElementById(i)}
+function esc(s){return String(s).replace(/[&<>"]/g,function(c){return{"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]})}
+function fmt(t){var p=t.split(":"),h=+p[0];return(h%12||12)+":"+p[1]+" "+(h<12?"AM":"PM")}
+function render(){
+  meds.sort(function(a,b){return a.time<b.time?-1:1});
+  var n=meds.filter(function(m){return m.taken}).length;
+  $("sum").textContent=n+" of "+meds.length+" taken today";
+  $("bar").style.width=(meds.length?n/meds.length*100:0)+"%";
+  $("list").innerHTML=meds.length?meds.map(function(m){
+    return '<div class="card row '+(m.taken?"done":"")+'"><div class="time">'+fmt(m.time)+'</div><div class="info"><b>'+esc(m.name)+'</b><span>'+esc(m.dose)+'</span></div><button class="del" data-del="'+m.id+'">Delete</button><button class="chk" data-id="'+m.id+'" aria-label="Mark taken">✓</button></div>'}).join(""):'<div class="empty">No medicines yet.<br>Tap + to add one.</div>';
+}
+$("list").onclick=function(e){
+  var t=e.target,id=+(t.dataset.id||t.dataset.del);if(!id)return;
+  if(t.dataset.del)meds=meds.filter(function(m){return m.id!==id});
+  else meds.forEach(function(m){if(m.id===id)m.taken=!m.taken});
+  save();render();
+};
+$("add").onclick=function(){$("sheet").classList.add("on");$("n").focus()};
+$("cancel").onclick=function(){$("sheet").classList.remove("on")};
+$("f").onsubmit=function(e){e.preventDefault();
+  meds.push({id:Date.now(),name:$("n").value,dose:$("d").value,time:$("t").value,taken:false});
+  $("n").value="";$("d").value="";save();render();$("sheet").classList.remove("on")};
+var cur=null;
+function show(m){cur=m;$("bd").textContent=m.name+" · "+m.dose;$("banner").classList.add("on")}
+$("test").onclick=function(){try{if(window.Android&&Android.test){var q=meds.filter(function(m){return!m.taken})[0]||meds[0];if(q){Android.test(""+q.id,q.name,q.dose,q.time);return}}}catch(e){}var p=meds.filter(function(m){return!m.taken})[0];if(p)show(p);else show({name:"Nothing left today",dose:"All done 🎉"})};
+$("bTake").onclick=function(){if(cur&&cur.id){meds.forEach(function(m){if(m.id===cur.id)m.taken=true});save();render()}$("banner").classList.remove("on")};
+$("bSnz").onclick=function(){$("banner").classList.remove("on")};
+setInterval(function(){
+  var d=new Date(),hm=("0"+d.getHours()).slice(-2)+":"+("0"+d.getMinutes()).slice(-2);
+  meds.forEach(function(m){if(!m.taken&&m.time===hm&&m.alerted!==hm){m.alerted=hm;show(m)}});
+},15000);
+$("date").textContent=new Date().toLocaleDateString(undefined,{weekday:"long",day:"numeric",month:"long"});
+render();save();
+</script></body></html>
