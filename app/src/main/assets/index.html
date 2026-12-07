@@ -142,7 +142,7 @@ textarea{resize:vertical;min-height:76px}
 <div class="app">
   <header class="header">
     <div class="brand">
-      <div class="logo">✚</div>
+      <div class="logo" aria-label="MediMind capsule logo"><svg viewBox="0 0 100 100" width="30" height="30" role="img" aria-hidden="true"><g transform="rotate(-38 50 50)"><path d="M28 31h44a19 19 0 0 1 0 38H28a19 19 0 0 1 0-38Z" fill="#fff"/><path d="M50 31H28a19 19 0 0 0 0 38h22Z" fill="#d92332"/><path d="M50 32v36" stroke="#cbd5d3" stroke-width="2"/></g></svg></div>
       <div><h1>MediMind</h1><p>Family health, made simpler</p></div>
     </div>
     <div class="header-actions">
@@ -436,6 +436,15 @@ function renderProfile(){
  '<section class="panel"><div class="panel-head"><h2>Doctor visit report</h2><span class="tag">PDF</span></div><p class="small muted">Create a shareable report containing dose history, adherence, health measurements and symptom notes for the selected date range.</p><div class="form-grid"><div class="field"><label for="reportFrom">From</label><input type="date" id="reportFrom" value="'+dateOffset(-30)+'"></div><div class="field"><label for="reportTo">To</label><input type="date" id="reportTo" value="'+today()+'"></div></div><div class="form-actions"><button id="shareReport" class="btn btn-primary">Generate and share PDF</button></div></section>'+
  '<section class="panel"><div class="panel-head"><h2>Appearance</h2></div><div class="action-row"><button class="btn btn-outline" data-theme="light">☀ Light</button><button class="btn btn-outline" data-theme="dark">☾ Dark</button></div><p class="disclaimer">Health data and prescription images are stored in this app’s private local storage. MediMind does not send your medical records to an external server.</p></section>';
 }
+
+function renderNearby(){
+ return '<h2 class="page-title">Nearby care</h2><p class="page-subtitle">Find healthcare facilities around your current area.</p>'+
+ '<section class="panel"><div class="pill-icon" style="width:54px;height:54px;margin-bottom:12px">⌖</div><h2>Hospitals near you</h2><p class="small muted">Open a Google Maps search for hospitals around your current location.</p><button class="btn btn-primary" data-map-search="hospital">Open in Google Maps</button></section>'+
+ '<section class="panel"><div class="pill-icon" style="width:54px;height:54px;margin-bottom:12px">✚</div><h2>Clinics near you</h2><p class="small muted">Search for nearby clinics and outpatient healthcare services.</p><button class="btn btn-secondary" data-map-search="clinic">Open in Google Maps</button></section>'+
+ '<section class="panel"><div class="pill-icon" style="width:54px;height:54px;margin-bottom:12px">♡</div><h2>Urgent care</h2><p class="small muted">Open a map search for urgent-care hospitals near you.</p><button class="btn btn-secondary" data-map-search="urgent">Open in Google Maps</button></section>'+
+ '<p class="disclaimer">Google Maps opens outside MediMind. Search results, directions, availability and location permissions are handled by Google Maps. In an emergency, contact your local emergency service.</p>';
+}
+
 function renderPage(){
  headerMember();
  const page=$('page');
@@ -444,6 +453,8 @@ function renderPage(){
  if(activeTab==='history')page.innerHTML=renderHistory();
  if(activeTab==='health')page.innerHTML=renderHealth();
  if(activeTab==='profile')page.innerHTML=renderProfile();
+ if(activeTab==='nearby')page.innerHTML=renderNearby();
+ page.innerHTML=localizeHtml(page.innerHTML);
 }
 function updateHealthFormFields(){
  const type=$('healthType')?.value||'BP';
@@ -508,6 +519,10 @@ function shareReport(){
 }
 document.addEventListener('click',e=>{
  const tab=e.target.closest('[data-tab]');if(tab){switchTab(tab.dataset.tab);return}
+ const mapSearch=e.target.closest('[data-map-search]');if(mapSearch){
+  try{const opened=window.Android&&Android.openHospitalSearch?Android.openHospitalSearch(mapSearch.dataset.mapSearch):false;if(!opened)toast('Could not open Google Maps on this device')}catch(err){toast('Could not open Google Maps')}
+  return;
+ }
  const go=e.target.closest('[data-go]');if(go){switchTab(go.dataset.go);return}
  const dose=e.target.closest('[data-dose]');if(dose){markDose(dose.dataset.dose,dose.dataset.date,dose.dataset.time,dose.dataset.status);return}
  const remove=e.target.closest('[data-remove]');if(remove){const id=Number(remove.dataset.remove);if(confirm('Remove this medicine from future reminders? Past history will be kept.')){medicines=medicines.filter(m=>Number(m.id)!==id);save();toast('Medicine removed from schedule');renderPage()}return}
@@ -533,6 +548,7 @@ document.addEventListener('change',e=>{
  if(e.target.id==='healthType')updateHealthFormFields();
 });
 $('themeToggle').addEventListener('click',()=>{theme=theme==='dark'?'light':'dark';applyTheme()});
+$('langToggle').addEventListener('click',()=>{lang=lang==='en'?'hi':'en';applyLanguage();renderPage()});
 $('closeImage').addEventListener('click',()=>$('imageModal').classList.remove('show'));
 $('imageModal').addEventListener('click',e=>{if(e.target.id==='imageModal')$('imageModal').classList.remove('show')});
 window.refreshFromNative=function(){
