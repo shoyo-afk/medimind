@@ -11,6 +11,10 @@ import android.media.AudioAttributes
 import android.media.RingtoneManager
 import android.net.Uri
 import android.os.Build
+import com.example.medimind.data.DateTimes
+import com.example.medimind.data.MediMindDatabase
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.runBlocking
 
 class AlarmReceiver : BroadcastReceiver() {
     @Suppress("DEPRECATION")
@@ -19,7 +23,20 @@ class AlarmReceiver : BroadcastReceiver() {
         val name = intent.getStringExtra("name") ?: return
         val dose = intent.getStringExtra("dose") ?: ""
         val time = intent.getStringExtra("time") ?: return
+        val isTest = intent.getBooleanExtra("test", false)
         val notifId = (id % 1000000000L).toInt()
+
+        // Native notifications and the WebView use the same daily dose record.
+        // A dose already marked Taken or Skipped must not ring again.
+        if (!isTest) {
+            val status = runBlocking(Dispatchers.IO) {
+                MediMindDatabase.get(ctx).doses().find(id, DateTimes.today(), time)?.status
+            }
+            if (status == "TAKEN" || status == "SKIPPED") {
+                Scheduler.scheduleOne(ctx, id, name, dose, time, tomorrow = true)
+                return
+            }
+        }
 
         val nm = ctx.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
         val sound = RingtoneManager.getDefaultUri(RingtoneManager.TYPE_ALARM)
@@ -39,17 +56,21 @@ class AlarmReceiver : BroadcastReceiver() {
 
         fun extras(i: Intent, path: String): Intent = i
             .putExtra("id", id).putExtra("name", name).putExtra("dose", dose).putExtra("time", time)
-            .setData(Uri.parse("medimind://$id/$path"))   // makes each medicine's buttons unique
+            .setData(Uri.parse("medimind://$id/$path"))
         val flags = PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
 
-        val screen = PendingIntent.getActivity(ctx, 0, extras(Intent(ctx, AlarmActivity::class.java), "open"), flags)
-        val taken = PendingIntent.getBroadcast(ctx, 0,
-            extras(Intent(ctx, ActionReceiver::class.java).putExtra("act", "taken"), "taken"), flags)
-        val snooze = PendingIntent.getBroadcast(ctx, 0,
-            extras(Intent(ctx, ActionReceiver::class.java).putExtra("act", "snooze"), "snooze"), flags)
+        val screen = PendingIntent.getActivity(
+            ctx, 0, extras(Intent(ctx, AlarmActivity::class.java), "open"), flags
+        )
+        val taken = PendingIntent.getBroadcast(
+            ctx, 0, extras(Intent(ctx, ActionReceiver::class.java).putExtra("act", "taken"), "taken"), flags
+        )
+        val snooze = PendingIntent.getBroadcast(
+            ctx, 0, extras(Intent(ctx, ActionReceiver::class.java).putExtra("act", "snooze"), "snooze"), flags
+        )
 
-        val b = if (Build.VERSION.SDK_INT >= 26) Notification.Builder(ctx, "alarm") else Notification.Builder(ctx)
-        b.setSmallIcon(android.R.drawable.ic_lock_idle_alarm)
+        val builder = if (Build.VERSION.SDK_INT >= 26) Notification.Builder(ctx, "alarm") else Notification.Builder(ctx)
+        builder.setSmallIcon(android.R.drawable.ic_lock_idle_alarm)
             .setContentTitle("Time for $name")
             .setContentText(dose)
             .setCategory(Notification.CATEGORY_ALARM)
@@ -61,13 +82,12 @@ class AlarmReceiver : BroadcastReceiver() {
             .setFullScreenIntent(screen, true)
             .addAction(android.R.drawable.checkbox_on_background, "Taken", taken)
             .addAction(android.R.drawable.ic_menu_recent_history, "Snooze 10 min", snooze)
-        val n = b.build()
-        n.flags = n.flags or Notification.FLAG_INSISTENT   // keeps ringing until you tap a button
-        nm.notify(notifId, n)
 
-        // Set the same alarm again for tomorrow (a test ring must not move it)
-        if (!intent.getBooleanExtra("test", false)) {
-            Scheduler.scheduleOne(ctx, id, name, dose, time, tomorrow = true)
-        }
+        val notification = builder.build()
+        notification.flags = notification.flags or Notification.FLAG_INSISTENT
+        nm.notify(notifId, notification)
+
+        // Keep the daily recurrence even if the user does not interact with this alarm.
+        if (!isTest) Scheduler.scheduleOne(ctx, id, name, dose, time, tomorrow = true)
     }
 }
