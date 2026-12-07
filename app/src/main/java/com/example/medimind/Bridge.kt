@@ -135,6 +135,7 @@ class Bridge(context: Context) {
             current.values.filter { it.id !in incomingIds }.forEach {
                 db.medicines().upsert(it.copy(active = false))
             }
+            ensureDoseRows()
             Scheduler.scheduleAll(ctx, medicinesAsJson(db.medicines().active()).toString())
         }
     }
